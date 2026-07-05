@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db-pod
+spec:
+  containers:
+    - name: db
+      image: busybox
+      command: ["/bin/sh"]
+      args: ["-c", "echo 'db data' > /var/lib/data/db.txt && sleep 3600"]
+      volumeMounts:
+        - name: persistent-storage
+          mountPath: /var/lib/data
+  volumes:
+    - name: persistent-storage
+      persistentVolumeClaim:
+        claimName: my-pvc

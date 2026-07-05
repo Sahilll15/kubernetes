@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 5 — Health & Autoscaling · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+  .cmd code .p{ color:var(--node); }
+  .cmd code .s{ color:#7fd0a3; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; } .file code .c{ color:#6b8199; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note.warn{ border-left-color:var(--red); background:var(--red-dim); }
+  .note.warn .nt{ color:var(--red); }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 5 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Health & Autoscaling</div>
+    <h1>Keep unhealthy pods out <em>and scale automatically</em></h1>
+    <p class="lede">Liveness and readiness probes (health checks), resource requests and limits (CPU/memory), Horizontal Pod Autoscaler (scale by load), and scheduling rules (place pods wisely). About 45 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">Health checks</div><h2>The three probes</h2></div></div>
+    <p class="goal">Goal: understand liveness and readiness probes.</p>
+
+    <p><b>Liveness probe:</b> "Is the pod alive?" If no → restart it.</p>
+    <p><b>Readiness probe:</b> "Is the pod ready for traffic?" If no → hold traffic.</p>
+    <p><b>Startup probe:</b> "Is the pod still starting?" (for slow starters). If healthy → other probes take over.</p>
+
+    <div class="why"><span class="wt">why</span><span>A pod can be <b>running but unhealthy</b> (deadlock, memory leak, connection pool exhausted). Probes detect this and either restart it (liveness) or hold traffic (readiness).</span></div>
+
+    <p>Create a pod with both probes:</p>
+    <div class="file"><div class="file-bar"><span class="fn">probe-pod.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Pod
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">health-pod</span>
+<span class="k">spec</span>:
+  <span class="k">containers</span>:
+    - <span class="k">name</span>: <span class="v">app</span>
+      <span class="k">image</span>: <span class="v">nginx</span>
+      <span class="k">livenessProbe</span>:
+        <span class="k">httpGet</span>:
+          <span class="k">path</span>: <span class="v">/</span>
+          <span class="k">port</span>: <span class="v">80</span>
+        <span class="k">initialDelaySeconds</span>: <span class="v">5</span>
+        <span class="k">periodSeconds</span>: <span class="v">10</span>
+      <span class="k">readinessProbe</span>:
+        <span class="k">httpGet</span>:
+          <span class="k">path</span>: <span class="v">/</span>
+          <span class="k">port</span>: <span class="v">80</span>
+        <span class="k">initialDelaySeconds</span>: <span class="v">2</span>
+        <span class="k">periodSeconds</span>: <span class="v">5</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f probe-pod.yaml
+sleep 3
+kubectl describe pod health-pod | grep -A 10 "Probes"</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>Liveness:     http-get http://:80/ delay=5s timeout=1s period=10s
+Readiness:    http-get http://:80/ delay=2s timeout=1s period=5s</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>initialDelaySeconds: 5</code> waits 5 seconds before first check (app startup time). <code>periodSeconds: 10</code> checks every 10 seconds. If a probe fails 3 times (default threshold), the pod is marked unhealthy.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> probes are configured and running.</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Resource requests</div><h2>Tell Kubernetes what your app needs</h2></div></div>
+    <p class="goal">Goal: set CPU and memory requests so the scheduler knows how much to allocate.</p>
+
+    <p>A <b>request</b> is "I need at least this much." A <b>limit</b> is "I can use up to this much."</p>
+
+    <p>The scheduler uses requests to pick nodes. Limits prevent apps from hogging resources.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">deployment-with-resources.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: apps/v1
+<span class="k">kind</span>: Deployment
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">web</span>
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: <span class="v">2</span>
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>: { <span class="k">app</span>: <span class="v">web</span> }
+  <span class="k">template</span>:
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>: { <span class="k">app</span>: <span class="v">web</span> }
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+        - <span class="k">name</span>: <span class="v">nginx</span>
+          <span class="k">image</span>: <span class="v">nginx</span>
+          <span class="k">resources</span>:
+            <span class="k">requests</span>:
+              <span class="k">cpu</span>: <span class="v">100m</span>        <span class="c"># 100 millicores (0.1 CPU)</span>
+              <span class="k">memory</span>: <span class="v">128Mi</span>     <span class="c"># 128 MiB</span>
+            <span class="k">limits</span>:
+              <span class="k">cpu</span>: <span class="v">500m</span>        <span class="c"># max 500m (0.5 CPU)</span>
+              <span class="k">memory</span>: <span class="v">256Mi</span>     <span class="c"># max 256 MiB</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f deployment-with-resources.yaml
+sleep 3
+kubectl describe deployment web | grep -A 8 "Limits\|Requests"</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>100m</code> = 100 millicores. On a node with 4 CPUs (4000m), you can fit 40 pods requesting 100m each. Without requests, Kubernetes doesn't know if a pod will starve others.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pods have requests and limits set.</span></div>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Autoscaling</div><h2>Scale based on CPU load</h2></div></div>
+    <p class="goal">Goal: create an HPA that scales pods as load increases.</p>
+
+    <p>The <b>Horizontal Pod Autoscaler (HPA)</b> watches CPU usage and scales the Deployment up or down.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">hpa.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: autoscaling/v2
+<span class="k">kind</span>: HorizontalPodAutoscaler
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">web-hpa</span>
+<span class="k">spec</span>:
+  <span class="k">scaleTargetRef</span>:
+    <span class="k">apiVersion</span>: <span class="v">apps/v1</span>
+    <span class="k">kind</span>: <span class="v">Deployment</span>
+    <span class="k">name</span>: <span class="v">web</span>
+  <span class="k">minReplicas</span>: <span class="v">2</span>
+  <span class="k">maxReplicas</span>: <span class="v">10</span>
+  <span class="k">metrics</span>:
+    - <span class="k">type</span>: <span class="v">Resource</span>
+      <span class="k">resource</span>:
+        <span class="k">name</span>: <span class="v">cpu</span>
+        <span class="k">target</span>:
+          <span class="k">type</span>: <span class="v">Utilization</span>
+          <span class="k">averageUtilization</span>: <span class="v">70</span>    <span class="c"># if avg CPU > 70%, scale up</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f hpa.yaml
+kubectl get hpa web-hpa
+<span class="c"># TARGETS column shows current CPU / target</span></code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME      REFERENCE          TARGETS     MINPODS   MAXPODS   REPLICAS   AGE
+web-hpa   Deployment/web     5%/70%      2         10        2          3s</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>The HPA measures CPU usage vs the 70% target. If usage goes above 70%, it scales up. If usage drops below 70%, it scales down (with a cooldown to avoid thrashing). This is how you handle traffic spikes automatically.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> HPA created, watching the Deployment.</span></div>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">Scheduling</div><h2>Place pods on the right nodes</h2></div></div>
+    <p class="goal">Goal: understand node affinity and taints/tolerations (how Kubernetes picks which node a pod runs on).</p>
+
+    <p><b>Node affinity:</b> "I prefer nodes with label X."</p>
+    <p><b>Taints & tolerations:</b> "This node is tainted (reserved); only pods that tolerate it can run here."</p>
+
+    <p>Example: put a pod on a node with GPU:</p>
+    <div class="file"><div class="file-bar"><span class="fn">affinity-pod.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Pod
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">gpu-pod</span>
+<span class="k">spec</span>:
+  <span class="k">affinity</span>:
+    <span class="k">nodeAffinity</span>:
+      <span class="k">requiredDuringSchedulingIgnoredDuringExecution</span>:
+        <span class="k">nodeSelectorTerms</span>:
+          - <span class="k">matchExpressions</span>:
+              - <span class="k">key</span>: <span class="v">node-type</span>    <span class="c"># node label key</span>
+                <span class="k">operator</span>: <span class="v">In</span>
+                <span class="k">values</span>:
+                  - <span class="v">gpu</span>                <span class="c"># node label value</span>
+  <span class="k">containers</span>:
+    - <span class="k">name</span>: <span class="v">app</span>
+      <span class="k">image</span>: <span class="v">busybox</span>
+      <span class="k">command</span>: [<span class="v">"sleep"</span>, <span class="v">"3600"</span>]</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>requiredDuringScheduling</code> = "must find a node with this label or the pod stays Pending." Use when a pod absolutely needs a GPU, fast disk, or specific hardware. <code>preferred</code> = "try but don't fail if unavailable."</span></div>
+
+    <div class="note"><div class="nt">On minikube</div>Your single node doesn't have a GPU label, so the pod above would be Pending. For learning, use simpler affinity or just understand the concept.</div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> you understand how affinity and taints control pod placement.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>Health, resources, and autoscaling</h2></div></div>
+
+    <p><strong>Liveness probe:</strong> Restarts unhealthy pods (detects deadlocks, crashes).</p>
+    <p><strong>Readiness probe:</strong> Holds traffic to pods that aren't ready yet (startup delays, cache warm-up).</p>
+    <p><strong>Startup probe:</strong> Gives slow-starting apps time before liveness checks begin.</p>
+    <p><strong>Requests:</strong> Guaranteed minimum CPU/memory. Scheduler uses this to fit pods on nodes.</p>
+    <p><strong>Limits:</strong> Maximum CPU/memory. Pod gets killed if it exceeds limits (OOMKilled).</p>
+    <p><strong>HPA (Horizontal Pod Autoscaler):</strong> Watches metrics (CPU, custom) and scales replicas up or down automatically.</p>
+    <p><strong>Node affinity:</strong> Schedule pods on specific nodes (GPU nodes, fast-disk nodes).</p>
+    <p><strong>Taints & tolerations:</strong> Reserve nodes for specific workloads (master nodes, dedicated hardware).</p>
+    <p><strong>Pattern:</strong> Set requests/limits → HPA scales based on load → probes keep unhealthy pods out.</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Next up · Lab 6</div>
+    <h3>Security basics</h3>
+    <p>RBAC (Role-Based Access Control), ServiceAccounts for workloads, and Network Policies to lock down pod-to-pod traffic.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 5 · Probes, resource requests/limits, HPA, and scheduling</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>

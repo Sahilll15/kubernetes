@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 4 — Storage & Stateful Apps · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+  .cmd code .p{ color:var(--node); }
+  .cmd code .s{ color:#7fd0a3; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; } .file code .c{ color:#6b8199; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note.warn{ border-left-color:var(--red); background:var(--red-dim); }
+  .note.warn .nt{ color:var(--red); }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 4 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Storage & Stateful Apps</div>
+    <h1>Persistent data that <em>survives pod restarts</em></h1>
+    <p class="lede">Volumes, PersistentVolumes and Claims, StorageClass for dynamic provisioning, and StatefulSet for apps like databases that need stable identity and storage. About 50 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">The problem</div><h2>Why stateless apps fail with data</h2></div></div>
+    <p class="goal">Goal: understand the storage problem StatefulSets solve.</p>
+
+    <p><b>Pods are ephemeral.</b> When a pod dies, its local filesystem dies with it. Any data inside is lost. This is fine for stateless apps (nginx, web servers), but databases need <b>persistent storage that survives pod restarts.</b></p>
+
+    <div class="why"><span class="wt">the gap</span><span><b>Stateless apps:</b> "I don't care about data, I'm stateless." <b>Stateful apps:</b> "I need stable storage and a stable identity." Deployments are for the first. StatefulSets are for the second.</span></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · see the problem</span><button class="copy">copy</button></div><pre><code><span class="c"># Start a pod and write data to it:</span>
+kubectl run data-pod --image=busybox -- sh -c "echo 'hello' > /data/file.txt && sleep 3600"
+POD=$(kubectl get pod data-pod -o jsonpath='{.metadata.name}')
+kubectl exec $POD -- cat /data/file.txt  <span class="c"># reads "hello"</span>
+
+<span class="c"># Delete the pod:</span>
+kubectl delete pod $POD
+<span class="c"># The data is gone. Any pod that replaces it starts with a blank filesystem.</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>A pod's filesystem is <b>ephemeral</b> — it exists only while the pod is alive. For a database, you need <b>persistent storage</b> — a disk that exists independently and survives pod restarts.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> you've seen data die with the pod.</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Volumes</div><h2>Attach storage to a pod</h2></div></div>
+    <p class="goal">Goal: use a Volume to persist data across pod restarts.</p>
+
+    <p>A <b>Volume</b> is a directory attached to a pod. It can be ephemeral (dies with the pod) or persistent (survives).</p>
+
+    <p>Create a pod with an <code>emptyDir</code> Volume (ephemeral, just for this demo):</p>
+    <div class="file"><div class="file-bar"><span class="fn">data-pod.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Pod
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">data-pod</span>
+<span class="k">spec</span>:
+  <span class="k">containers</span>:
+    - <span class="k">name</span>: <span class="v">app</span>
+      <span class="k">image</span>: <span class="v">busybox</span>
+      <span class="k">command</span>: [<span class="v">"/bin/sh"</span>]
+      <span class="k">args</span>: [<span class="v">"-c"</span>, <span class="v">"echo hello > /data/file.txt && sleep 3600"</span>]
+      <span class="k">volumeMounts</span>:
+        - <span class="k">name</span>: <span class="v">data</span>
+          <span class="k">mountPath</span>: <span class="v">/data</span>
+  <span class="k">volumes</span>:
+    - <span class="k">name</span>: <span class="v">data</span>
+      <span class="k">emptyDir</span>: {}</code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f data-pod.yaml
+sleep 2
+POD=$(kubectl get pod data-pod -o jsonpath='{.metadata.name}')
+kubectl exec $POD -- cat /data/file.txt  <span class="c"># reads "hello"</span></code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>hello</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>volumeMounts</code> attaches the Volume to the container at path <code>/data</code>. The data is stored in the Volume, not the container's ephemeral filesystem.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pod reads the file from the Volume.</span></div>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">PersistentVolume</div><h2>Real storage that lives forever</h2></div></div>
+    <p class="goal">Goal: create a PersistentVolume (PV) so data survives pod restarts.</p>
+
+    <p>A <b>PersistentVolume (PV)</b> is a <b>supply</b> — an actual disk provisioned by the admin. A <b>PersistentVolumeClaim (PVC)</b> is a <b>demand</b> — a pod asking for storage.</p>
+
+    <p>Create a PV:</p>
+    <div class="file"><div class="file-bar"><span class="fn">pv.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: PersistentVolume
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">my-pv</span>
+<span class="k">spec</span>:
+  <span class="k">capacity</span>:
+    <span class="k">storage</span>: <span class="v">1Gi</span>
+  <span class="k">accessModes</span>:
+    - <span class="v">ReadWriteOnce</span>
+  <span class="k">hostPath</span>:
+    <span class="k">path</span>: <span class="v">/mnt/data</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f pv.yaml
+kubectl get pv my-pv</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME    CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS      CLAIM
+my-pv   1Gi        RWO            Delete           Available   </code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>hostPath</code> (on a node's disk) is for learning only. In production you'd use cloud storage (AWS EBS, GCP Persistent Disk) or managed storage. <code>ReadWriteOnce</code> means one pod can mount it at a time.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> PV exists and is Available (not yet claimed).</span></div>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">PersistentVolumeClaim</div><h2>Request storage from a pod</h2></div></div>
+    <p class="goal">Goal: create a PVC so a pod can claim the PV.</p>
+
+    <p>Create a PVC:</p>
+    <div class="file"><div class="file-bar"><span class="fn">pvc.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: PersistentVolumeClaim
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">my-pvc</span>
+<span class="k">spec</span>:
+  <span class="k">accessModes</span>:
+    - <span class="v">ReadWriteOnce</span>
+  <span class="k">resources</span>:
+    <span class="k">requests</span>:
+      <span class="k">storage</span>: <span class="v">1Gi</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f pvc.yaml
+kubectl get pv,pvc</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME           CAPACITY   STATUS   CLAIM
+persistentvolume/my-pv   1Gi        Bound    default/my-pvc
+
+NAME                STATUS   VOLUME   CAPACITY
+persistentvolumeclaim/my-pvc   Bound    my-pv    1Gi</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>The PVC <b>claims</b> the PV. Kubernetes matched them (both 1Gi, both RWO). Now a pod can use the PVC to access the PV's storage.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> PV and PVC are both Bound.</span></div>
+  </section>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Use the PVC</div><h2>Mount persistent storage in a pod</h2></div></div>
+    <p class="goal">Goal: create a pod that uses the PVC.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">pod-with-pvc.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Pod
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">db-pod</span>
+<span class="k">spec</span>:
+  <span class="k">containers</span>:
+    - <span class="k">name</span>: <span class="v">db</span>
+      <span class="k">image</span>: <span class="v">busybox</span>
+      <span class="k">command</span>: [<span class="v">"/bin/sh"</span>]
+      <span class="k">args</span>: [<span class="v">"-c"</span>, <span class="v">"echo 'db data' > /var/lib/data/db.txt && sleep 3600"</span>]
+      <span class="k">volumeMounts</span>:
+        - <span class="k">name</span>: <span class="v">persistent-storage</span>
+          <span class="k">mountPath</span>: <span class="v">/var/lib/data</span>
+  <span class="k">volumes</span>:
+    - <span class="k">name</span>: <span class="v">persistent-storage</span>
+      <span class="k">persistentVolumeClaim</span>:
+        <span class="k">claimName</span>: <span class="v">my-pvc</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f pod-with-pvc.yaml
+sleep 2
+POD=$(kubectl get pod db-pod -o jsonpath='{.metadata.name}')
+kubectl exec $POD -- cat /var/lib/data/db.txt  <span class="c"># reads "db data"</span></code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pod read data from the PVC.</span></div>
+  </section>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">Persistence</div><h2>Data survives pod death</h2></div></div>
+    <p class="goal">Goal: kill the pod and show the data survives.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Delete the pod:</span>
+kubectl delete pod db-pod
+sleep 1
+
+<span class="c"># Recreate it:</span>
+kubectl apply -f pod-with-pvc.yaml
+sleep 2
+POD=$(kubectl get pod db-pod -o jsonpath='{.metadata.name}')
+kubectl exec $POD -- cat /var/lib/data/db.txt  <span class="c"># still reads "db data"!</span></code></pre></div>
+
+    <div class="out"><div class="olbl">data persisted</div><pre><code>db data</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>The pod died, but the <b>PVC stayed bound to the PV</b>, and the PV's storage stayed on disk. The new pod claimed the same PVC and saw the old data. This is how databases survive restarts.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> data survived pod deletion and recreation.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== STEP 7 ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num">7</div><div class="meta"><div class="k">StatefulSet</div><h2>Apps with stable identity</h2></div></div>
+    <p class="goal">Goal: understand StatefulSets for apps that need stable names and storage.</p>
+
+    <p><b>Deployment</b> = stateless apps. Pods are interchangeable; order doesn't matter.</p>
+    <p><b>StatefulSet</b> = stateful apps. Pods have stable names (postgres-0, postgres-1, postgres-2), stable hostnames, and can have stable storage.</p>
+
+    <p>Create a StatefulSet (no actual database, just the pattern):</p>
+    <div class="file"><div class="file-bar"><span class="fn">statefulset.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: apps/v1
+<span class="k">kind</span>: StatefulSet
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">db</span>
+<span class="k">spec</span>:
+  <span class="k">serviceName</span>: <span class="v">db-headless</span>  <span class="c"># for stable DNS names</span>
+  <span class="k">replicas</span>: <span class="v">3</span>
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>: { <span class="k">app</span>: <span class="v">db</span> }
+  <span class="k">template</span>:
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>: { <span class="k">app</span>: <span class="v">db</span> }
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+        - <span class="k">name</span>: <span class="v">postgres</span>
+          <span class="k">image</span>: <span class="v">busybox</span>
+          <span class="k">command</span>: [<span class="v">"sleep"</span>, <span class="v">"3600"</span>]
+          <span class="k">volumeMounts</span>:
+            - <span class="k">name</span>: <span class="v">data</span>
+              <span class="k">mountPath</span>: <span class="v">/var/lib/postgresql</span>
+  <span class="k">volumeClaimTemplates</span>:
+    - <span class="k">metadata</span>:
+        <span class="k">name</span>: <span class="v">data</span>
+      <span class="k">spec</span>:
+        <span class="k">accessModes</span>: [<span class="v">ReadWriteOnce</span>]
+        <span class="k">resources</span>:
+          <span class="k">requests</span>:
+            <span class="k">storage</span>: <span class="v">1Gi</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f statefulset.yaml
+sleep 5
+kubectl get statefulsets
+kubectl get pods
+kubectl get pvc</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME   READY   AGE
+db     3/3     10s
+
+NAME     READY   STATUS    AGE
+db-0     1/1     Running   5s     <span class="c">← stable names</span>
+db-1     1/1     Running   3s
+db-2     1/1     Running   1s
+
+NAME           STATUS   VOLUME
+data-db-0      Bound    pvc-xxx
+data-db-1      Bound    pvc-yyy
+data-db-2      Bound    pvc-zzz     <span class="c">← each pod has its own PVC</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><span class="k">volumeClaimTemplates</span> creates a PVC for each pod automatically. Pod db-0 always has data-db-0, db-1 has data-db-1, etc. This is <b>stable identity</b>: if db-0 crashes and restarts, it gets the same PVC back.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> StatefulSet created 3 pods with stable names, each with its own PVC.</span></div>
+  </section>
+
+  <!-- ========== STEP 8 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">8</div><div class="meta"><div class="k">Headless Service</div><h2>Stable DNS for each pod</h2></div></div>
+    <p class="goal">Goal: reach individual StatefulSet pods by name (for databases that need direct access).</p>
+
+    <p>Create the headless Service (no ClusterIP, just DNS):</p>
+    <div class="file"><div class="file-bar"><span class="fn">headless-service.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Service
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">db-headless</span>
+<span class="k">spec</span>:
+  <span class="k">clusterIP</span>: <span class="v">None</span>  <span class="c">← no load balancing, just DNS</span>
+  <span class="k">selector</span>: { <span class="k">app</span>: <span class="v">db</span> }
+  <span class="k">ports</span>:
+    - <span class="k">port</span>: <span class="v">5432</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f headless-service.yaml
+kubectl get service db-headless
+
+<span class="c"># From inside a pod, resolve individual pod DNS:</span>
+kubectl run -it lookup --image=busybox --restart=Never -- nslookup db-0.db-headless.default.svc.cluster.local</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span><code>db-0.db-headless</code> is the stable DNS name for pod db-0. In a real database cluster (PostgreSQL, MongoDB), you'd connect directly to each pod for replication and failover, not through a load balancer.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> headless Service created, individual pod DNS names work.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>Persistent storage & stateful apps</h2></div></div>
+
+    <p><strong>Volumes:</strong> Directories attached to pods. Can be ephemeral (emptyDir) or persistent (PV/PVC).</p>
+    <p><strong>PersistentVolume (PV):</strong> A disk provisioned by the admin. It exists independently of pods.</p>
+    <p><strong>PersistentVolumeClaim (PVC):</strong> A pod's request for storage. It claims a PV.</p>
+    <p><strong>StorageClass:</strong> (not covered today, but important) — defines how to dynamically provision PVs. In production, you rarely create PVs by hand; StorageClass does it.</p>
+    <p><strong>StatefulSet:</strong> Like Deployment but for stateful apps. Pods have stable names (postgres-0, postgres-1) and stable PVCs (data-postgres-0, data-postgres-1). Databases, caches, queues live here.</p>
+    <p><strong>Headless Service:</strong> A Service with no ClusterIP. Used with StatefulSets for direct pod-to-pod communication by stable DNS names.</p>
+    <p><strong>Pattern:</strong> Deployment (stateless) + Service → StatefulSet (stateful) + Headless Service + PVC per pod.</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Next up · Lab 5</div>
+    <h3>Health, scheduling & autoscaling</h3>
+    <p>Liveness and readiness probes (keep unhealthy pods out of traffic), resource requests & limits, Horizontal Pod Autoscaler (scale by metrics), and scheduling rules (taints, affinity).</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 4 · Volumes, PV/PVC, StatefulSet, persistent storage</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
