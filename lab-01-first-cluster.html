@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 1 — Your First Cluster & App · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    /* dark-first blueprint */
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);      /* teal = control plane / primary */
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);  /* amber = nodes / commands */
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 15% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 90% 3%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 96px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(13px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  /* ---- header ---- */
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .lab-tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; letter-spacing:.5px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:64ch; }
+
+  /* ---- the one idea ---- */
+  .bigidea{ margin-top:26px; background:linear-gradient(120deg,var(--cp-dim),transparent 70%); border:1px solid var(--border); border-left:3px solid var(--cp); border-radius:14px; padding:18px 22px; }
+  .bigidea .lbl{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--cp); }
+  .bigidea p{ font-size:17px; margin:7px 0 0; }
+  .bigidea strong{ color:var(--text); font-weight:600; }
+
+  /* ---- prereq chips ---- */
+  .prereqs{ display:flex; flex-wrap:wrap; gap:9px; margin-top:24px; }
+  .chip{ display:inline-flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:12.5px; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:8px 13px; }
+  .chip .ok{ width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px var(--green-dim); }
+  .chip .v{ color:var(--text-faint); }
+
+  /* ---- section head ---- */
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  /* ---- command block ---- */
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,0.22); }
+  @media (prefers-color-scheme: light){ .cmd{ background:#0e1a2a; box-shadow:0 5px 16px rgba(20,40,70,0.15); } }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; } /* comment */
+  .cmd code .p{ color:var(--node); } /* prompt/verb accent */
+  .cmd code .s{ color:#7fd0a3; } /* string/flag value */
+
+  /* ---- expected output ---- */
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  /* ---- why aside ---- */
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  /* generic inline code */
+  p code, li code, .goal code, td code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+
+  /* ---- checkpoint ---- */
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  /* ---- yaml file block ---- */
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  @media (prefers-color-scheme: light){ .file{ background:#0e1a2a; } }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; } .file code .c{ color:#6b8199; }
+
+  /* ---- callout / troubleshoot ---- */
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note.warn{ border-left-color:var(--red); background:var(--red-dim); }
+  .note.warn .nt{ color:var(--red); }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  /* ---- recap table ---- */
+  .tbl-wrap{ overflow-x:auto; border:1px solid var(--border); border-radius:12px; margin:0 0 8px; }
+  table{ border-collapse:collapse; width:100%; font-size:14px; min-width:520px; }
+  thead th{ background:var(--surface2); text-align:left; padding:11px 15px; font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:1px; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--border); }
+  tbody td{ padding:11px 15px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:nth-child(even){ background:rgba(150,180,220,0.035); }
+  td:first-child code{ color:var(--node); font-weight:600; white-space:nowrap; }
+
+  /* ---- reconciliation mini-flow ---- */
+  .flow{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin:4px 0 20px; }
+  .fstep{ background:var(--surface); border:1px solid var(--border); border-top:2px solid var(--cp); border-radius:10px; padding:12px 13px; position:relative; }
+  .fstep .fn{ font-family:var(--font-mono); font-size:10px; color:var(--text-faint); }
+  .fstep .ft{ font-family:var(--font-mono); font-size:12.5px; font-weight:600; color:var(--cp); margin-top:3px; }
+  .fstep .fd{ font-size:12px; color:var(--text-dim); margin-top:5px; line-height:1.4; }
+
+  /* ---- next ---- */
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+  .next ul{ margin:12px 0 0; padding-left:18px; color:var(--text-dim); } .next li{ margin-bottom:4px; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="lab-tag">LAB 1 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Cluster + First App</div>
+    <h1>Zero to a running app <em>on a real cluster</em></h1>
+    <p class="lede">No slideware. You start a Kubernetes cluster on your Mac, deploy an app, scale it, break it on purpose to watch it heal, then rebuild it the real way with a YAML file. About 40 minutes of typing.</p>
+  </header>
+
+  <div class="bigidea a" style="--i:2">
+    <div class="lbl">The only theory you need for today</div>
+    <p>Kubernetes is <strong>declarative</strong>. You never say "start this container." You say <strong>"I want 3 copies of this running"</strong> and a control loop makes reality match, then keeps it that way forever. Everything below is you feeling that loop work.</p>
+  </div>
+
+  <div class="prereqs a" style="--i:3">
+    <span class="chip"><span class="ok"></span>docker <span class="v">running</span></span>
+    <span class="chip"><span class="ok"></span>kubectl <span class="v">v1.34</span></span>
+    <span class="chip"><span class="ok"></span>minikube <span class="v">v1.37</span></span>
+    <span class="chip"><span class="ok"></span>Apple Silicon <span class="v">arm64</span></span>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">Boot the cluster</div><h2>Start Kubernetes locally</h2></div></div>
+    <p class="goal">Goal: turn your laptop into a one-node Kubernetes cluster using minikube (it runs the whole cluster inside a Docker container).</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>minikube start --driver=docker</code></pre></div>
+    <div class="out"><div class="olbl">you should see</div><pre><code>🎉  minikube v1.37.0 on Darwin (arm64)
+✨  Using the docker driver
+🐳  Preparing Kubernetes v1.34 on Docker...
+🔎  Verifying Kubernetes components...
+🏄  Done! kubectl is now configured to use "minikube" cluster</code></pre></div>
+    <div class="why"><span class="wt">why</span><span>That command downloaded a node image, booted a full control plane inside Docker, and pointed <code>kubectl</code> at it. One node plays both "brain" (control plane) and "muscle" (worker) on a laptop.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> the last line mentions <code>kubectl is now configured</code>.</span></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Look around</div><h2>Confirm the cluster is alive</h2></div></div>
+    <p class="goal">Goal: learn the two commands you will run more than any others: <code>get</code> and <code>cluster-info</code>.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl get nodes
+kubectl cluster-info
+kubectl get pods -A     <span class="c"># -A = all namespaces (the system's own pods)</span></code></pre></div>
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME       STATUS   ROLES           AGE   VERSION
+minikube   Ready    control-plane   1m    v1.34.0
+
+Kubernetes control plane is running at https://127.0.0.1:xxxxx
+CoreDNS is running at https://127.0.0.1:xxxxx/...</code></pre></div>
+    <div class="why"><span class="wt">why</span><span><code>kubectl get pods -A</code> shows Kubernetes running <em>itself</em> as pods (API server, scheduler, CoreDNS, etc.) in the <code>kube-system</code> namespace. The cluster is made of the same building blocks you are about to use.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> node <code>minikube</code> shows <code>Ready</code>.</span></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Deploy</div><h2>Run your first app</h2></div></div>
+    <p class="goal">Goal: get a real web server (nginx) running in the cluster with one command.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl create deployment web --image=nginx</code></pre></div>
+    <div class="out"><div class="olbl">you should see</div><pre><code>deployment.apps/web created</code></pre></div>
+
+    <p style="margin-top:16px">Now watch the machinery it created for you:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl get deployment web
+kubectl get replicaset      <span class="c"># the Deployment made this for you</span>
+kubectl get pods            <span class="c"># the ReplicaSet made this for you</span></code></pre></div>
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME   READY   UP-TO-DATE   AVAILABLE
+web    1/1     1            1
+
+NAME              DESIRED   CURRENT   READY
+web-5d9f8c...     1         1         1
+
+NAME                    READY   STATUS    RESTARTS
+web-5d9f8c-abcde        1/1     Running   0</code></pre></div>
+    <div class="why"><span class="wt">why</span><span>You asked for a <strong>Deployment</strong>. It created a <strong>ReplicaSet</strong> (keeps N copies alive), which created a <strong>Pod</strong> (the actual running container). This nesting is the spine of everything: <code>Deployment → ReplicaSet → Pod</code>.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pod <code>STATUS</code> is <code>Running</code> (may sit at <code>ContainerCreating</code> for a few seconds first).</span></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">Inspect</div><h2>Read a pod's story</h2></div></div>
+    <p class="goal">Goal: the debugging trio you will use every day: <code>describe</code>, <code>logs</code>, <code>exec</code>.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · set a variable so you can reuse the pod name</span><button class="copy">copy</button></div><pre><code>POD=$(kubectl get pod -l app=web -o jsonpath='{.items[0].metadata.name}')
+echo $POD
+
+kubectl describe pod $POD | head -30   <span class="c"># events, image, node, IP</span>
+kubectl logs $POD                      <span class="c"># the container's stdout</span></code></pre></div>
+    <div class="why"><span class="wt">why</span><span><code>describe</code> ends with an <strong>Events</strong> list, the first place you look when a pod is unhappy (image pull errors, scheduling failures). <code>logs</code> is your app's output. <code>-l app=web</code> is a <strong>label selector</strong>, how Kubernetes finds objects by tag instead of by name.</span></div>
+
+    <p style="margin-top:14px">Step inside the running container:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl exec -it $POD -- bash
+<span class="c"># now you're INSIDE the container. Try:</span>
+<span class="p">curl</span> localhost
+<span class="p">exit</span></code></pre></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> <code>curl localhost</code> inside the pod returns nginx's <em>Welcome</em> HTML.</span></div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Scale</div><h2>Ask for more copies</h2></div></div>
+    <p class="goal">Goal: change desired state from 1 to 3 and watch the loop react in real time.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · open a second tab for the watch</span><button class="copy">copy</button></div><pre><code><span class="c"># Tab A — keep this watching:</span>
+kubectl get pods -w
+
+<span class="c"># Tab B — change the desired count:</span>
+kubectl scale deployment web --replicas=3</code></pre></div>
+    <div class="out"><div class="olbl">Tab A reacts instantly</div><pre><code>web-5d9f8c-abcde   1/1   Running             0
+web-5d9f8c-fghij   0/1   ContainerCreating   0
+web-5d9f8c-klmno   0/1   ContainerCreating   0
+web-5d9f8c-fghij   1/1   Running             0
+web-5d9f8c-klmno   1/1   Running             0</code></pre></div>
+    <div class="why"><span class="wt">why</span><span>You did not create pods. You changed a <strong>number</strong> (desired = 3). The ReplicaSet controller noticed reality (1) ≠ desired (3) and closed the gap. That is the reconciliation loop, live. Press <code>Ctrl+C</code> to stop the watch.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> <code>kubectl get pods</code> now lists 3 <code>Running</code> pods.</span></div>
+  </section>
+
+  <!-- STEP 6 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">Self-healing</div><h2>Break it on purpose</h2></div></div>
+    <p class="goal">Goal: kill a pod and watch Kubernetes refuse to let you win.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Tab A still watching? Good. In Tab B, delete one pod:</span>
+kubectl delete pod $POD</code></pre></div>
+    <div class="out"><div class="olbl">Tab A shows the resurrection</div><pre><code>web-5d9f8c-abcde   1/1   Terminating         0
+web-5d9f8c-pqrst   0/1   ContainerCreating   0     <span class="c"># ← a NEW pod appears</span>
+web-5d9f8c-pqrst   1/1   Running             0</code></pre></div>
+    <div class="why"><span class="wt">why</span><span>You said you wanted 3. You deleted 1. Desired (3) ≠ actual (2), so the controller created a replacement within a second. <strong>You cannot manually delete your way below desired state.</strong> This is self-healing, and it is free.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> still 3 pods, but one has a fresh name and <code>AGE</code>.</span></div>
+  </section>
+
+  <!-- STEP 7 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">7</div><div class="meta"><div class="k">Expose</div><h2>Reach the app from your browser</h2></div></div>
+    <p class="goal">Goal: pods have private, throwaway IPs. A <b>Service</b> gives them one stable address and load-balances across all 3.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl expose deployment web --type=NodePort --port=80
+kubectl get service web
+minikube service web --url     <span class="c"># prints a reachable URL</span></code></pre></div>
+    <div class="out"><div class="olbl">you should see</div><pre><code>service/web exposed
+
+NAME   TYPE       CLUSTER-IP      PORT(S)
+web    NodePort   10.96.x.x       80:31xxx/TCP
+
+http://127.0.0.1:52xxx          <span class="c"># ← open this in your browser</span></code></pre></div>
+    <div class="why"><span class="wt">why</span><span>The Service found your pods by their <code>app=web</code> label, not by name, so healed/renamed pods stay reachable automatically. <code>NodePort</code> opens a port on the node; <code>minikube service</code> tunnels it to your Mac. Leave the tunnel command running while you visit the URL.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> the URL loads the nginx <em>Welcome</em> page in your browser.</span></div>
+  </section>
+
+  <!-- STEP 8 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">8</div><div class="meta"><div class="k">The real way</div><h2>Rebuild it declaratively with YAML</h2></div></div>
+    <p class="goal">Goal: everything above used one-off <em>imperative</em> commands. Real Kubernetes lives in YAML files you version in Git. Same result, reproducible.</p>
+
+    <div class="note warn"><div class="nt">reset first</div>Delete the imperative version so you can rebuild it from a file:
+      <div class="cmd" style="margin-top:10px"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl delete deployment web
+kubectl delete service web</code></pre></div>
+    </div>
+
+    <p>Create a file called <code>web.yaml</code> with this content (the copy button grabs the whole file):</p>
+    <div class="file"><div class="file-bar"><span class="fn">web.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: apps/v1
+<span class="k">kind</span>: Deployment
+<span class="k">metadata</span>:
+  <span class="k">name</span>: web
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: <span class="v">3</span>                 <span class="c"># desired state, right here</span>
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>: { <span class="k">app</span>: web }
+  <span class="k">template</span>:                  <span class="c"># the pod blueprint</span>
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>: { <span class="k">app</span>: web }
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+        - <span class="k">name</span>: nginx
+          <span class="k">image</span>: <span class="v">nginx:1.27</span>
+          <span class="k">ports</span>:
+            - <span class="k">containerPort</span>: <span class="v">80</span>
+<span class="c">---</span>
+<span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Service
+<span class="k">metadata</span>:
+  <span class="k">name</span>: web
+<span class="k">spec</span>:
+  <span class="k">type</span>: NodePort
+  <span class="k">selector</span>: { <span class="k">app</span>: web }   <span class="c"># finds pods with label app=web</span>
+  <span class="k">ports</span>:
+    - <span class="k">port</span>: <span class="v">80</span>
+      <span class="k">targetPort</span>: <span class="v">80</span></code></pre></div>
+
+    <p style="margin-top:14px">Apply it, then prove both objects came back from one file:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f web.yaml
+kubectl get deploy,svc,pods</code></pre></div>
+
+    <p style="margin-top:14px">Now the payoff. Edit the file, change <code>replicas: 3</code> to <code>replicas: 5</code>, preview the diff, then apply:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl diff -f web.yaml     <span class="c"># shows exactly what will change</span>
+kubectl apply -f web.yaml    <span class="c"># cluster converges to 5</span></code></pre></div>
+    <div class="why"><span class="wt">why</span><span>The file <em>is</em> the desired state. <code>apply</code> is idempotent: run it 100 times, nothing changes unless the file changed. This is the whole model, put a spec in Git, let controllers converge the cluster to match it. This is what GitOps (later lab) automates.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> after the second apply, <code>kubectl get pods</code> shows 5 pods, and you never ran a <code>scale</code> command.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- what just happened -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">Zoom out</div><h2>What you actually just used</h2></div></div>
+    <p>Every command hit the <strong>API server</strong>, which saved your desired state to <strong>etcd</strong>. Controllers watch etcd and drive the cluster toward it. You felt this loop three times: scale up, self-heal, apply.</p>
+    <div class="flow">
+      <div class="fstep"><div class="fn">01</div><div class="ft">kubectl</div><div class="fd">You state desired state (a flag or a file).</div></div>
+      <div class="fstep"><div class="fn">02</div><div class="ft">API server</div><div class="fd">Validates it, writes it to etcd.</div></div>
+      <div class="fstep"><div class="fn">03</div><div class="ft">controller</div><div class="fd">Notices actual ≠ desired.</div></div>
+      <div class="fstep"><div class="fn">04</div><div class="ft">scheduler</div><div class="fd">Picks a node for each new pod.</div></div>
+      <div class="fstep"><div class="fn">05</div><div class="ft">kubelet</div><div class="fd">Pulls image, runs the container.</div></div>
+    </div>
+
+    <h3 style="font-family:var(--font-display);font-size:19px;font-weight:600;margin:24px 0 10px;">The kubectl verbs you now own</h3>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th><th>You used it to</th></tr></thead>
+      <tbody>
+        <tr><td><code>get</code></td><td>List objects (add <code>-w</code> to watch, <code>-A</code> for all namespaces)</td><td>See nodes, pods, services</td></tr>
+        <tr><td><code>describe</code></td><td>Full detail + Events for one object</td><td>Debug a pod</td></tr>
+        <tr><td><code>logs</code></td><td>A container's stdout</td><td>Read nginx output</td></tr>
+        <tr><td><code>exec -it</code></td><td>Run a command / shell inside a pod</td><td>curl from inside</td></tr>
+        <tr><td><code>scale</code></td><td>Change replica count imperatively</td><td>1 → 3 pods</td></tr>
+        <tr><td><code>expose</code></td><td>Create a Service for a Deployment</td><td>Reach it in the browser</td></tr>
+        <tr><td><code>apply -f</code></td><td>Declaratively converge to a YAML file</td><td>Rebuild the real way</td></tr>
+        <tr><td><code>diff -f</code></td><td>Preview what apply would change</td><td>See 3 → 5 before applying</td></tr>
+        <tr><td><code>delete</code></td><td>Remove an object (controllers may recreate pods)</td><td>Trigger self-healing</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="note" style="margin-top:36px"><div class="nt">Leave the cluster running</div>You will reuse it in Lab 2. To pause it later without deleting anything: <code>minikube stop</code>. To resume: <code>minikube start</code>. To wipe it completely and start fresh: <code>minikube delete</code>.</div>
+
+  <div class="note warn"><div class="nt">If something is stuck</div><ul>
+    <li>Pod stuck on <code>ContainerCreating</code> for &gt;1 min → <code>kubectl describe pod $POD</code> and read the Events at the bottom.</li>
+    <li><code>ImagePullBackOff</code> → the image name is wrong or you are offline; check the <code>image:</code> line.</li>
+    <li><code>minikube service</code> URL will not open → keep that terminal tab running; the tunnel dies when you close it.</li>
+    <li>Totally wedged → <code>minikube delete &amp;&amp; minikube start --driver=docker</code> gives you a clean slate.</li>
+  </ul></div>
+
+  <!-- next -->
+  <div class="next a">
+    <div class="k">Next up · Lab 2</div>
+    <h3>Pods, Deployments & rolling updates, in depth</h3>
+    <p>You met these objects today. Next you drive them: multi-container pods, rolling updates with zero downtime, instant rollbacks, and the labels/selectors that wire everything together.</p>
+    <ul>
+      <li>Roll out a new image version and watch pods replace one at a time</li>
+      <li><code>kubectl rollout undo</code> — reverse a bad deploy in seconds</li>
+      <li>ConfigMaps & Secrets — feed config into your pods</li>
+    </ul>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 1 · run every command yourself · learning by doing</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>

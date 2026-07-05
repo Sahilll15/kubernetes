@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture & Tools — Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13); --cp-strong:rgba(56,193,207,0.28);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13); --node-strong:rgba(230,169,60,0.28);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10); --cp-strong:rgba(14,127,140,0.22);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11); --node-strong:rgba(176,116,26,0.22);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 14% -5%,var(--cp-dim) 0%,transparent 52%),
+      radial-gradient(ellipse at 90% 3%,var(--node-dim) 0%,transparent 46%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 96px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:960px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(13px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--cp); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; letter-spacing:.5px; }
+
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,52px); font-weight:600; line-height:1.03; letter-spacing:-1.1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  /* section heads */
+  .sec{ margin-top:60px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:20px; }
+  .sec-num{ font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:26px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 15px; } p strong{ color:var(--text); font-weight:600; }
+  .intro-note{ font-size:15px; color:var(--text-dim); margin:-8px 0 22px; padding-left:55px; }
+  @media (max-width:560px){ .intro-note{ padding-left:0; } }
+
+  /* one-idea callout */
+  .bigidea{ margin-top:26px; background:linear-gradient(120deg,var(--cp-dim),transparent 70%); border:1px solid var(--border); border-left:3px solid var(--cp); border-radius:14px; padding:18px 22px; }
+  .bigidea .lbl{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--cp); }
+  .bigidea p{ font-size:17px; margin:7px 0 0; } .bigidea strong{ color:var(--text); font-weight:600; }
+
+  /* naming decode chips */
+  .decode{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:22px; }
+  .dc{ background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:13px 16px; }
+  .dc .said{ font-family:var(--font-mono); font-size:12px; color:var(--red); }
+  .dc .means{ font-family:var(--font-display); font-size:17px; font-weight:600; margin-top:3px; }
+  .dc .means .say{ font-size:12px; color:var(--text-faint); font-family:var(--font-mono); font-weight:400; margin-left:6px; }
+  .dc .d{ font-size:13px; color:var(--text-dim); margin-top:4px; }
+  @media (max-width:560px){ .decode{ grid-template-columns:1fr; } }
+
+  /* tools table */
+  .tbl-wrap{ overflow-x:auto; border:1px solid var(--border); border-radius:12px; }
+  table{ border-collapse:collapse; width:100%; font-size:14px; min-width:640px; }
+  thead th{ background:var(--surface2); text-align:left; padding:11px 15px; font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:1px; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--border); }
+  tbody td{ padding:12px 15px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:nth-child(even){ background:rgba(150,180,220,0.035); }
+  td:first-child code{ color:var(--node); font-weight:600; white-space:nowrap; }
+  .layer-tag{ font-family:var(--font-mono); font-size:10px; padding:2px 7px; border-radius:5px; white-space:nowrap; }
+  .layer-tag.build{ background:var(--violet-dim); color:var(--violet); }
+  .layer-tag.local{ background:var(--green-dim); color:var(--green); }
+  .layer-tag.prod{ background:var(--node-dim); color:var(--node); }
+  .layer-tag.cli{ background:var(--cp-dim); color:var(--cp); }
+
+  /* ============ ARCHITECTURE DIAGRAM ============ */
+  .arch{ border:1.5px dashed var(--border-bright); border-radius:18px; padding:20px 18px 22px; background:rgba(150,180,220,0.03); position:relative; margin-top:6px; }
+  .arch-title{ position:absolute; top:-11px; left:24px; background:var(--bg); padding:0 12px; font-family:var(--font-mono); font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); }
+
+  .entry{ display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  .entry .you{ background:var(--surface); border:1px solid var(--border-bright); border-radius:10px; padding:9px 15px; font-family:var(--font-mono); font-size:12.5px; font-weight:600; }
+  .entry .you small{ display:block; color:var(--text-faint); font-weight:400; font-size:10.5px; margin-top:2px; }
+  .entry .conn{ font-family:var(--font-mono); font-size:11px; color:var(--cp); white-space:nowrap; }
+
+  .plane{ border:1px solid var(--border); border-radius:14px; padding:14px 15px; }
+  .plane.cplane{ border-top:3px solid var(--cp); background:linear-gradient(180deg,var(--cp-dim),transparent 60%); }
+  .plane-label{ font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .plane-label .sub{ color:var(--text-faint); font-weight:400; letter-spacing:0; text-transform:none; font-size:11px; }
+  .comp-row{ display:grid; grid-template-columns:repeat(5,1fr); gap:9px; }
+  @media (max-width:760px){ .comp-row{ grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:420px){ .comp-row{ grid-template-columns:1fr; } }
+  .comp{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:11px 12px; min-width:0; }
+  .comp.cp{ border-left:3px solid var(--cp); }
+  .comp b{ font-family:var(--font-mono); font-size:12.5px; font-weight:600; color:var(--text); display:block; overflow-wrap:break-word; }
+  .comp span{ font-size:11.5px; color:var(--text-dim); display:block; margin-top:4px; line-height:1.35; }
+
+  .arch-arrow{ text-align:center; font-family:var(--font-mono); font-size:11px; color:var(--text-dim); margin:12px 0; }
+  .arch-arrow .up{ color:var(--green); } .arch-arrow .dn{ color:var(--node); }
+
+  .nodes{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  @media (max-width:760px){ .nodes{ grid-template-columns:1fr; } }
+  .node{ border:1px solid var(--border); border-top:3px solid var(--node); border-radius:12px; padding:13px 13px 14px; background:linear-gradient(180deg,var(--node-dim),transparent 55%); }
+  .node-label{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--node); margin-bottom:9px; }
+  .agent{ display:flex; align-items:baseline; gap:7px; font-size:12px; margin-bottom:5px; }
+  .agent .an{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; color:var(--text); }
+  .agent .ad{ color:var(--text-faint); font-size:10.5px; }
+  .pods{ display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .pod{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; color:var(--bg); background:var(--green); border-radius:6px; padding:5px 11px; }
+  .addons{ margin-top:12px; display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+  .addons .al{ font-family:var(--font-mono); font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text-faint); }
+  .addon{ font-family:var(--font-mono); font-size:11px; color:var(--violet); background:var(--violet-dim); border-radius:6px; padding:3px 9px; }
+
+  /* component deep-dive cards */
+  .cards{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  @media (max-width:640px){ .cards{ grid-template-columns:1fr; } }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:15px 17px; border-left:3px solid var(--cardc,var(--cp)); }
+  .card .ct{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; color:var(--text); }
+  .card .cr{ font-family:var(--font-mono); font-size:10px; color:var(--text-faint); float:right; text-transform:uppercase; letter-spacing:1px; padding-top:3px; }
+  .card .cd{ font-size:13.6px; color:var(--text-dim); margin-top:7px; line-height:1.5; }
+  .card .cd b{ color:var(--text); font-weight:600; }
+  .grp-label{ font-family:var(--font-mono); font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); margin:22px 0 12px; display:flex; align-items:center; gap:9px; }
+  .grp-label::after{ content:''; flex:1; height:1px; background:var(--border); }
+  .grp-label.teal{ color:var(--cp); } .grp-label.violet{ color:var(--violet); }
+
+  /* workflow numbered flow */
+  .wf{ display:flex; flex-direction:column; gap:0; }
+  .wstep{ display:grid; grid-template-columns:44px 1fr; gap:15px; }
+  .wstep .wn-col{ display:flex; flex-direction:column; align-items:center; }
+  .wstep .wn{ font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--bg); background:var(--cp); border-radius:9px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .wstep .wline{ width:2px; flex:1; background:var(--border); margin:4px 0; min-height:14px; }
+  .wstep:last-child .wline{ display:none; }
+  .wstep .wbody{ padding-bottom:18px; }
+  .wstep .wt{ font-family:var(--font-display); font-size:16px; font-weight:600; }
+  .wstep .wt code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); font-weight:400; }
+  .wstep .wd{ font-size:14px; color:var(--text-dim); margin-top:4px; }
+  .wstep .wd b{ color:var(--text); font-weight:600; } .wstep .wd .actor{ color:var(--cp); font-weight:600; }
+
+  /* real-world split */
+  .vs{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px){ .vs{ grid-template-columns:1fr; } }
+  .vscol{ border:1px solid var(--border); border-radius:14px; padding:17px 19px; }
+  .vscol.local{ border-top:3px solid var(--green); background:linear-gradient(180deg,var(--green-dim),transparent 40%); }
+  .vscol.prod{ border-top:3px solid var(--node); background:linear-gradient(180deg,var(--node-dim),transparent 40%); }
+  .vscol h4{ font-family:var(--font-display); font-size:19px; font-weight:600; }
+  .vscol .tagline{ font-family:var(--font-mono); font-size:11px; color:var(--text-faint); margin:3px 0 12px; }
+  .vscol ul{ list-style:none; margin:0; }
+  .vscol li{ position:relative; padding-left:18px; margin-bottom:8px; font-size:13.8px; line-height:1.45; }
+  .vscol li::before{ content:'▸'; position:absolute; left:0; color:var(--txc); }
+  .vscol.local li::before{ color:var(--green); } .vscol.prod li::before{ color:var(--node); }
+  .vscol li b{ color:var(--text); font-weight:600; }
+
+  /* callout */
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:15px 18px; margin-top:22px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); }
+
+  /* map back to lab */
+  .maprow{ display:grid; grid-template-columns:1fr; gap:9px; }
+  .mapitem{ display:grid; grid-template-columns:auto 1fr; gap:13px; align-items:baseline; background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:12px 16px; }
+  .mapitem code{ font-family:var(--font-mono); font-size:12.5px; color:var(--node); font-weight:600; white-space:nowrap; }
+  .mapitem .mx{ font-size:13.6px; color:var(--text-dim); } .mapitem .mx b{ color:var(--text); font-weight:600; }
+
+  .next{ margin-top:58px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:22px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:56px 0; }
+  .footer{ margin-top:44px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  code{ overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">ARCHITECTURE + TOOLS</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">The whole machine, explained</div>
+    <h1>What the tools are, and <em>how the pieces fit</em></h1>
+    <p class="lede">Every tool you'll touch, what each part of a cluster does, how one command travels through the system, and how the same thing runs in production versus on your laptop.</p>
+  </header>
+
+  <div class="bigidea a" style="--i:2">
+    <div class="lbl">Hold onto this while you read</div>
+    <p>A Kubernetes cluster is just <strong>two halves</strong>: a <strong style="color:var(--cp)">control plane</strong> (the brain that decides) and <strong style="color:var(--node)">worker nodes</strong> (the muscle that runs your containers). Every tool and every component below sits in one of those two halves, or talks to them.</p>
+  </div>
+
+  <!-- ========== 1. TOOLS ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">Decoding the names first</div><h2>The tools, from scratch</h2></div></div>
+    <p class="intro-note">Two names you asked about, cleared up before anything else:</p>
+
+    <div class="decode">
+      <div class="dc">
+        <div class="said">you said: "mini cube"</div>
+        <div class="means">minikube <span class="say">/ MIN-ee-koob /</span></div>
+        <div class="d">A tool that runs a <b>whole one-node Kubernetes cluster on your laptop</b> (inside a Docker container). For learning and dev only. This is what you started in Lab 1.</div>
+      </div>
+      <div class="dc">
+        <div class="said">you said: "cube city learn" / kubectl</div>
+        <div class="means">kubectl <span class="say">/ koob-CTL /</span></div>
+        <div class="d">The <b>command-line remote control</b> for any cluster. Every command you type ("deploy this", "show pods") is kubectl talking to the cluster's front door. Client tool, not part of the cluster.</div>
+      </div>
+    </div>
+
+    <p style="margin-top:24px">Here's the full toolbox, grouped by the job each one does. You don't need all of them, the first four are your whole world for now.</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Tool</th><th>Layer</th><th>What it actually is</th></tr></thead>
+      <tbody>
+        <tr><td><code>docker</code></td><td><span class="layer-tag build">build/run</span></td><td>Builds container <b>images</b> and runs containers. Kubernetes doesn't use Docker directly to run your app, but minikube runs the whole cluster <i>inside</i> a Docker container on your Mac.</td></tr>
+        <tr><td><code>containerd</code></td><td><span class="layer-tag build">runtime</span></td><td>The <b>container runtime</b> that actually pulls images and runs containers <i>on each node</i>. Kubernetes tells it what to run. You rarely touch it directly.</td></tr>
+        <tr><td><code>kubectl</code></td><td><span class="layer-tag cli">client</span></td><td>Your CLI remote control. Sends every request to the cluster's API server. The one command you'll use thousands of times.</td></tr>
+        <tr><td><code>minikube</code></td><td><span class="layer-tag local">local cluster</span></td><td>Spins up a single-node cluster on your laptop for learning/dev. Has handy add-ons (dashboard, ingress). Not for production.</td></tr>
+        <tr><td><code>kind</code></td><td><span class="layer-tag local">local cluster</span></td><td>"Kubernetes IN Docker" — another local cluster tool, runs each node as a Docker container. Popular in CI pipelines. Alternative to minikube.</td></tr>
+        <tr><td><code>kubeadm</code></td><td><span class="layer-tag prod">bootstrap</span></td><td>The tool for building a <b>real multi-machine cluster from scratch</b> by hand. What you'd use on bare servers. Advanced; skip for now.</td></tr>
+        <tr><td><code>EKS / GKE / AKS</code></td><td><span class="layer-tag prod">managed</span></td><td>Cloud-managed Kubernetes (AWS / Google / Azure). The provider runs the control plane for you; you just add worker nodes. <b>This is what most real companies use.</b></td></tr>
+        <tr><td><code>helm</code></td><td><span class="layer-tag prod">packaging</span></td><td>The <b>package manager</b> for Kubernetes. Installs complex apps (a database, monitoring stack) with one command using reusable "charts". Lab 7.</td></tr>
+        <tr><td><code>k9s</code></td><td><span class="layer-tag cli">TUI</span></td><td>A terminal dashboard to browse and manage the cluster interactively. Quality-of-life tool. Lab 8.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><div class="nt">The key split</div><b>kubectl / minikube / kind / kubeadm are things you run on your machine.</b> The <b>control plane and nodes are the cluster itself.</b> minikube's only job is to create a tiny cluster so you have something for kubectl to talk to.</div>
+  </section>
+
+  <!-- ========== 2. ARCHITECTURE DIAGRAM ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">The picture to memorize</div><h2>Cluster architecture</h2></div></div>
+    <p class="intro-note">Read it top to bottom: you send a request in at the top, the brain decides, the muscle runs it at the bottom.</p>
+
+    <div class="arch">
+      <div class="arch-title">One Kubernetes Cluster</div>
+
+      <!-- entry point -->
+      <div class="entry">
+        <div class="you">You / CI / Dashboard<small>via kubectl</small></div>
+        <div class="conn">──▶ speaks only to ▶──</div>
+        <div class="you" style="border-color:var(--cp);color:var(--cp)">the API server ↓</div>
+      </div>
+
+      <!-- control plane -->
+      <div class="plane cplane">
+        <div class="plane-label">Control Plane <span class="sub">— the brain · decides & remembers · (cloud runs this for you in production)</span></div>
+        <div class="comp-row">
+          <div class="comp cp"><b>kube-apiserver</b><span>The front door. Every request goes through it.</span></div>
+          <div class="comp cp"><b>etcd</b><span>The database. Stores all cluster state.</span></div>
+          <div class="comp cp"><b>scheduler</b><span>Picks which node each new pod runs on.</span></div>
+          <div class="comp cp"><b>controller-manager</b><span>Runs the reconcile loops.</span></div>
+          <div class="comp cp"><b>cloud-controller</b><span>Talks to the cloud (LBs, disks). Cloud only.</span></div>
+        </div>
+      </div>
+
+      <div class="arch-arrow"><span class="dn">▼ desired state + pod assignments flow down</span> &nbsp;·&nbsp; <span class="up">status + health flow up ▲</span></div>
+
+      <!-- worker nodes -->
+      <div class="nodes">
+        <div class="node">
+          <div class="node-label">Worker Node 1</div>
+          <div class="agent"><span class="an">kubelet</span><span class="ad">runs & watches pods</span></div>
+          <div class="agent"><span class="an">kube-proxy</span><span class="ad">wires up networking</span></div>
+          <div class="agent"><span class="an">containerd</span><span class="ad">runs containers</span></div>
+          <div class="pods"><span class="pod">Pod</span><span class="pod">Pod</span></div>
+        </div>
+        <div class="node">
+          <div class="node-label">Worker Node 2</div>
+          <div class="agent"><span class="an">kubelet</span><span class="ad">runs & watches pods</span></div>
+          <div class="agent"><span class="an">kube-proxy</span><span class="ad">wires up networking</span></div>
+          <div class="agent"><span class="an">containerd</span><span class="ad">runs containers</span></div>
+          <div class="pods"><span class="pod">Pod</span><span class="pod">Pod</span><span class="pod">Pod</span></div>
+        </div>
+        <div class="node">
+          <div class="node-label">Worker Node 3</div>
+          <div class="agent"><span class="an">kubelet</span><span class="ad">runs & watches pods</span></div>
+          <div class="agent"><span class="an">kube-proxy</span><span class="ad">wires up networking</span></div>
+          <div class="agent"><span class="an">containerd</span><span class="ad">runs containers</span></div>
+          <div class="pods"><span class="pod">Pod</span></div>
+        </div>
+      </div>
+
+      <div class="addons">
+        <span class="al">cluster-wide add-ons:</span>
+        <span class="addon">CoreDNS · service discovery</span>
+        <span class="addon">CNI · the pod network</span>
+        <span class="addon">Ingress controller · HTTP routing in</span>
+        <span class="addon">metrics-server · usage data</span>
+      </div>
+    </div>
+
+    <div class="note"><div class="nt">On your laptop right now</div>minikube collapses this whole picture into <b>one node that plays both roles</b>, control plane <i>and</i> worker, inside a single Docker container. Same components, same commands. In production you'd have 3+ control-plane machines and many worker nodes across data centers.</div>
+  </section>
+
+  <!-- ========== 3. THE SECTIONS EXPLAINED ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Every box, one line each</div><h2>The sections, explained</h2></div></div>
+
+    <div class="grp-label teal">Control plane · the brain</div>
+    <div class="cards">
+      <div class="card" style="--cardc:var(--cp)"><span class="cr">front door</span><div class="ct">kube-apiserver</div><div class="cd">The <b>only</b> component everything else talks to. Validates and authenticates every request, then reads/writes state. kubectl, the controllers, and every node's kubelet all go through it. If it's down, you can't change anything.</div></div>
+      <div class="card" style="--cardc:var(--cp)"><span class="cr">memory</span><div class="ct">etcd</div><div class="cd">A key-value <b>database</b> holding the entire cluster state, both what you want (desired) and what exists (actual). The single source of truth. Everything else is stateless and can be rebuilt from etcd.</div></div>
+      <div class="card" style="--cardc:var(--cp)"><span class="cr">placement</span><div class="ct">kube-scheduler</div><div class="cd">When a new pod needs a home, it <b>picks the best node</b> based on free CPU/memory, rules, and affinity. It only decides placement; it doesn't start anything.</div></div>
+      <div class="card" style="--cardc:var(--cp)"><span class="cr">the loops</span><div class="ct">kube-controller-manager</div><div class="cd">Runs all the <b>reconciliation loops</b>. The Deployment/ReplicaSet controllers are what recreated your pod in Lab 1. Each loop watches "desired vs actual" and acts to close the gap, forever.</div></div>
+      <div class="card" style="--cardc:var(--cp)"><span class="cr">cloud glue</span><div class="ct">cloud-controller-manager</div><div class="cd">Only in cloud clusters. Turns Kubernetes requests into <b>cloud resources</b>: a <code>LoadBalancer</code> Service becomes a real AWS load balancer; a volume becomes an EBS disk.</div></div>
+    </div>
+
+    <div class="grp-label">Worker node · the muscle</div>
+    <div class="cards">
+      <div class="card" style="--cardc:var(--node)"><span class="cr">node agent</span><div class="ct">kubelet</div><div class="cd">The agent on <b>every node</b>. Asks the API server "what pods should run on me?", tells the runtime to start them, then continuously reports their health back up. The bridge between brain and muscle.</div></div>
+      <div class="card" style="--cardc:var(--node)"><span class="cr">networking</span><div class="ct">kube-proxy</div><div class="cd">Programs the node's network rules so that traffic to a <b>Service</b> gets routed to a healthy pod behind it, even as pods come and go. This is how the stable Service IP works.</div></div>
+      <div class="card" style="--cardc:var(--node)"><span class="cr">runs containers</span><div class="ct">container runtime (containerd)</div><div class="cd">The engine that actually <b>pulls images and runs containers</b>. kubelet gives it orders. This is the lowest level, where your app really executes.</div></div>
+      <div class="card" style="--cardc:var(--node)"><span class="cr">your app</span><div class="ct">Pods</div><div class="cd">The smallest unit you deploy: one or more containers sharing a network and storage. This is <b>your actual running application</b>. Everything above exists to keep the right pods running.</div></div>
+    </div>
+
+    <div class="grp-label violet">Cluster add-ons · make it usable</div>
+    <div class="cards">
+      <div class="card" style="--cardc:var(--violet)"><span class="cr">DNS</span><div class="ct">CoreDNS</div><div class="cd">In-cluster DNS. Lets pods find each other by <b>name</b> (e.g. <code>web.default.svc</code>) instead of chasing IP addresses that change.</div></div>
+      <div class="card" style="--cardc:var(--violet)"><span class="cr">pod network</span><div class="ct">CNI plugin (Calico, Flannel…)</div><div class="cd">Gives <b>every pod its own IP</b> and lets any pod reach any other across nodes. The flat network Kubernetes assumes. minikube ships one by default.</div></div>
+      <div class="card" style="--cardc:var(--violet)"><span class="cr">HTTP in</span><div class="ct">Ingress controller</div><div class="cd">One smart entry point that routes outside HTTP(S) traffic to Services by <b>host and path</b> (e.g. <code>/api</code> → api service). Lab 3.</div></div>
+      <div class="card" style="--cardc:var(--violet)"><span class="cr">metrics</span><div class="ct">metrics-server</div><div class="cd">Collects CPU/memory usage so <code>kubectl top</code> works and the <b>autoscaler</b> can scale on load. Lab 5.</div></div>
+    </div>
+  </section>
+
+  <!-- ========== 4. WORKFLOW ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">One command, start to finish</div><h2>How the workflow actually works</h2></div></div>
+    <p class="intro-note">What really happens the instant you run <code>kubectl apply -f web.yaml</code> asking for 3 pods:</p>
+
+    <div class="wf">
+      <div class="wstep"><div class="wn-col"><div class="wn">1</div><div class="wline"></div></div><div class="wbody"><div class="wt">You run <code>kubectl apply</code></div><div class="wd">kubectl sends your <b>desired state</b> ("I want 3 replicas of nginx") to the <span class="actor">API server</span>. Nothing runs yet, you've only stated a wish.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">2</div><div class="wline"></div></div><div class="wbody"><div class="wt">API server saves it</div><div class="wd">The <span class="actor">API server</span> authenticates you, validates the request, and writes the desired state into <span class="actor">etcd</span>. This is now the recorded truth.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">3</div><div class="wline"></div></div><div class="wbody"><div class="wt">A controller notices the gap</div><div class="wd">The <span class="actor">controller-manager</span> sees: desired = 3 pods, actual = 0. It creates 3 Pod objects in etcd, still <b>unassigned</b> to any node.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">4</div><div class="wline"></div></div><div class="wbody"><div class="wt">The scheduler places them</div><div class="wd">The <span class="actor">scheduler</span> spots 3 homeless pods and picks the best node for each based on free resources, then records the assignment via the API server.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">5</div><div class="wline"></div></div><div class="wbody"><div class="wt">The node runs them</div><div class="wd">On each chosen node, the <span class="actor">kubelet</span> sees "a pod is assigned to me" and tells <span class="actor">containerd</span> to pull the nginx image and start the container.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">6</div><div class="wline"></div></div><div class="wbody"><div class="wt">Networking + status</div><div class="wd"><span class="actor">kube-proxy</span> wires up the Service so traffic reaches the new pods; <span class="actor">kubelet</span> reports "Running" back up to etcd. <code>kubectl get pods</code> now shows 3/3.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn">7</div><div class="wline"></div></div><div class="wbody"><div class="wt">The loop never stops</div><div class="wd">Controllers keep watching forever. Kill a pod and actual (2) ≠ desired (3), so step 3 fires again within a second. <b>This is the entire magic of Kubernetes.</b></div></div></div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== 5. REAL WORLD ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Laptop vs the real world</div><h2>How it's actually used in production</h2></div></div>
+    <p>The commands are identical. What changes is <b>who runs the control plane</b>, how many nodes there are, and what's wired around it.</p>
+
+    <div class="vs">
+      <div class="vscol local">
+        <h4>Your laptop (now)</h4>
+        <div class="tagline">minikube · learning & dev</div>
+        <ul>
+          <li><b>One node</b> playing both roles, in a Docker container</li>
+          <li><b>You</b> run everything; you are the whole ops team</li>
+          <li>Networking faked with a local tunnel (<code>minikube service</code>)</li>
+          <li>Dies when you <code>minikube stop</code>; costs nothing</li>
+          <li>Purpose: test manifests, learn, break things safely</li>
+        </ul>
+      </div>
+      <div class="vscol prod">
+        <h4>A real company</h4>
+        <div class="tagline">EKS / GKE / AKS · production</div>
+        <ul>
+          <li><b>Managed control plane</b> (AWS/Google run it, patched & HA)</li>
+          <li><b>Many worker nodes</b> across availability zones; auto-added under load</li>
+          <li>Real <b>cloud load balancers</b> and DNS front the cluster</li>
+          <li>Nobody runs <code>kubectl apply</code> by hand, see the flow below</li>
+          <li>Purpose: run customer traffic reliably at scale</li>
+        </ul>
+      </div>
+    </div>
+
+    <p style="margin-top:22px">The real-world <b>delivery workflow</b> most teams use on top of a cluster:</p>
+    <div class="wf">
+      <div class="wstep"><div class="wn-col"><div class="wn" style="background:var(--node)">1</div><div class="wline"></div></div><div class="wbody"><div class="wt">Developer pushes code to Git</div><div class="wd">A normal <code>git push</code> to the app repo. No Kubernetes knowledge needed at this step.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn" style="background:var(--node)">2</div><div class="wline"></div></div><div class="wbody"><div class="wt">CI builds & pushes an image</div><div class="wd">A pipeline (GitHub Actions, Jenkins) builds a container <b>image</b>, tags it, and pushes it to a registry.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn" style="background:var(--node)">3</div><div class="wline"></div></div><div class="wbody"><div class="wt">The manifest/Helm values are updated</div><div class="wd">The new image tag is written into the Kubernetes YAML (or Helm <code>values.yaml</code>), which itself lives in a Git repo.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn" style="background:var(--node)">4</div><div class="wline"></div></div><div class="wbody"><div class="wt">GitOps applies it (ArgoCD)</div><div class="wd">A controller like <span class="actor" style="color:var(--node)">ArgoCD</span> watches that Git repo and automatically runs the equivalent of <code>kubectl apply</code>, keeping the cluster in sync with Git. Git is the source of truth. Lab 8.</div></div></div>
+      <div class="wstep"><div class="wn-col"><div class="wn" style="background:var(--node)">5</div><div class="wline"></div></div><div class="wbody"><div class="wt">Kubernetes rolls it out</div><div class="wd">From here it's the exact loop you learned: the Deployment does a <b>rolling update</b>, replacing pods one at a time with zero downtime. Bad release? <code>rollout undo</code>.</div></div></div>
+    </div>
+  </section>
+
+  <!-- map to lab 1 -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">Connect it back</div><h2>What Lab 1 was really doing</h2></div></div>
+    <p>Every command you ran hit these components. Now you can name them:</p>
+    <div class="maprow">
+      <div class="mapitem"><code>minikube start</code><div class="mx">Booted a <b>control plane + node</b> in one Docker container and pointed kubectl at the <b>API server</b>.</div></div>
+      <div class="mapitem"><code>kubectl get pods</code><div class="mx">kubectl asked the <b>API server</b>, which read the answer from <b>etcd</b>.</div></div>
+      <div class="mapitem"><code>kubectl scale --replicas=3</code><div class="mx">Changed desired state; the <b>controller-manager</b> + <b>scheduler</b> + <b>kubelet</b> created and placed the new pods.</div></div>
+      <div class="mapitem"><code>kubectl delete pod</code><div class="mx">Broke actual state; the <b>ReplicaSet controller</b> noticed the gap and rebuilt it. That was the reconcile loop.</div></div>
+      <div class="mapitem"><code>kubectl expose ...</code><div class="mx">Created a Service; <b>kube-proxy</b> + <b>CoreDNS</b> made it a stable, routable address over your pods.</div></div>
+    </div>
+  </section>
+
+  <div class="next a">
+    <div class="k">Now you have the map</div>
+    <h3>Go back and finish Lab 1 with new eyes</h3>
+    <p>Re-run the steps and watch each command in terms of these components. When it clicks that you're always just editing desired state and letting the loop converge, you've got Kubernetes. Then Lab 2 drives Deployments hard: rolling updates and rollbacks.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Architecture & Tools · the mental model behind every command</div>
+
+</div>
+</body>
+</html>

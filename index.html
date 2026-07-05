@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes Hands-On — Study Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 52%),
+      radial-gradient(ellipse at 92% 4%,var(--node-dim) 0%,transparent 46%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.66;
+    padding:52px 22px 90px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:920px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(13px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:inherit; text-decoration:none; }
+
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(36px,6vw,60px); font-weight:600; line-height:1.01; letter-spacing:-1.4px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18.5px; color:var(--text-dim); margin-top:16px; max-width:60ch; }
+
+  .status{ display:flex; flex-wrap:wrap; gap:9px; margin-top:26px; }
+  .st{ display:inline-flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:12px; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:8px 13px; color:var(--text-dim); }
+  .st .dot{ width:8px; height:8px; border-radius:50%; }
+  .st .dot.on{ background:var(--green); box-shadow:0 0 0 3px var(--green-dim); }
+  .st b{ color:var(--text); font-weight:600; }
+
+  .section-label{ display:flex; align-items:center; gap:11px; margin:52px 0 18px; font-family:var(--font-mono); font-size:11px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); }
+  .section-label::after{ content:''; flex:1; height:1px; background:var(--border); }
+  .section-label .d{ width:9px; height:9px; border-radius:2px; background:var(--node); }
+
+  .track{ display:flex; flex-direction:column; gap:11px; }
+  .lab{ display:grid; grid-template-columns:52px 1fr auto; gap:16px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px; transition:transform .15s, border-color .15s, box-shadow .15s; min-width:0; }
+  .lab.live{ border-color:var(--border-bright); background:linear-gradient(110deg,var(--node-dim),transparent 55%); box-shadow:0 8px 26px rgba(0,0,0,0.22); }
+  .lab.live:hover{ transform:translateY(-3px); box-shadow:0 14px 34px rgba(0,0,0,0.3); }
+  @media (prefers-color-scheme: light){ .lab.live:hover{ box-shadow:0 14px 30px rgba(20,40,70,0.16);} }
+  .lab.soon{ opacity:.62; }
+  .lab .idx{ font-family:var(--font-mono); font-size:22px; font-weight:700; color:var(--node); text-align:center; }
+  .lab.soon .idx{ color:var(--text-faint); }
+  .lab .body{ min-width:0; }
+  .lab .body h3{ font-family:var(--font-display); font-size:19px; font-weight:600; letter-spacing:-.3px; line-height:1.2; }
+  .lab .body p{ font-size:13.6px; color:var(--text-dim); margin-top:4px; line-height:1.45; }
+  .lab .body .tools{ margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+  .lab .body .tool{ font-family:var(--font-mono); font-size:10.5px; color:var(--cp); background:var(--cp-dim); border-radius:5px; padding:2px 8px; }
+  .lab .badge{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; padding:6px 12px; border-radius:20px; white-space:nowrap; }
+  .lab .badge.start{ background:var(--green); color:var(--bg); }
+  .lab .badge.wait{ background:var(--surface3); color:var(--text-faint); border:1px solid var(--border); }
+  @media (max-width:600px){ .lab{ grid-template-columns:40px 1fr; } .lab .badge{ grid-column:2; justify-self:start; } .lab .idx{ font-size:18px; } }
+
+  .res{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  .rcard{ background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:17px 19px; border-left:3px solid var(--cp); transition:transform .15s, border-color .15s; }
+  .rcard:hover{ transform:translateY(-2px); border-color:var(--border-bright); }
+  .rcard .rt{ font-family:var(--font-display); font-size:17px; font-weight:600; }
+  .rcard .rd{ font-size:13.3px; color:var(--text-dim); margin-top:4px; }
+  .rcard.gold{ border-left-color:var(--node); }
+  @media (max-width:600px){ .res{ grid-template-columns:1fr; } }
+
+  .idea{ margin-top:26px; background:var(--cp-dim); border:1px solid var(--border); border-left:3px solid var(--cp); border-radius:0 13px 13px 0; padding:16px 20px; }
+  .idea .l{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--cp); }
+  .idea p{ font-size:16px; margin-top:6px; } .idea strong{ color:var(--text); font-weight:600; }
+
+  .footer{ margin-top:56px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="a">
+    <div class="kicker">Study Home · Learn by Doing</div>
+    <h1>Kubernetes, <em>hands-on</em></h1>
+    <p class="lede">Eight labs. You run every command on a real cluster on this Mac. Theory shows up only where it explains what you just typed. Nothing memorized, everything done.</p>
+  </header>
+
+  <div class="status a" style="--i:1">
+    <span class="st"><span class="dot on"></span>cluster <b>running</b></span>
+    <span class="st"><span class="dot on"></span>minikube <b>v1.37</b></span>
+    <span class="st"><span class="dot on"></span>kubectl <b>v1.34</b></span>
+    <span class="st"><span class="dot on"></span>docker <b>ready</b></span>
+  </div>
+
+  <div class="idea a" style="--i:2">
+    <div class="l">The single idea the whole course hangs on</div>
+    <p>You declare a <strong>desired state</strong>; Kubernetes runs a loop that makes reality match it and keeps it there. Every lab is you feeling that loop from a new angle.</p>
+  </div>
+
+  <div class="section-label a" style="--i:3"><span class="d"></span>The lab track</div>
+  <div class="track">
+
+    <a class="lab live a" style="--i:3" href="lab-01-first-cluster.html">
+      <div class="idx">01</div>
+      <div class="body">
+        <h3>Your first cluster & app</h3>
+        <p>Start a cluster, deploy nginx, scale it, kill a pod to watch it heal, expose it, then rebuild it declaratively in YAML.</p>
+        <div class="tools"><span class="tool">minikube</span><span class="tool">kubectl</span><span class="tool">Deployment</span><span class="tool">Service</span><span class="tool">YAML</span></div>
+      </div>
+      <span class="badge start">Start here →</span>
+    </a>
+
+    <a class="lab live a" style="--i:4" href="lab-02-rolling-updates-config.html">
+      <div class="idx">02</div>
+      <div class="body">
+        <h3>Rolling updates & config injection</h3>
+        <p>Roll out a new image with zero downtime, instant rollbacks, inject config via ConfigMaps, inject secrets for passwords.</p>
+        <div class="tools"><span class="tool">rollout</span><span class="tool">ConfigMap</span><span class="tool">Secret</span></div>
+      </div>
+      <span class="badge start">Start →</span>
+    </a>
+
+    <a class="lab live a" style="--i:5" href="lab-03-networking-exposure.html">
+      <div class="idx">03</div>
+      <div class="body">
+        <h3>Networking & exposure</h3>
+        <p>Service types (ClusterIP, NodePort, LoadBalancer), Ingress for HTTP routing by path, CoreDNS service discovery.</p>
+        <div class="tools"><span class="tool">Service</span><span class="tool">Ingress</span><span class="tool">CoreDNS</span></div>
+      </div>
+      <span class="badge start">Start →</span>
+    </a>
+
+    <div class="lab soon a" style="--i:6">
+      <div class="idx">04</div>
+      <div class="body">
+        <h3>Storage & stateful apps</h3>
+        <p>Volumes, PV / PVC / StorageClass, and running a database with a StatefulSet that keeps its identity.</p>
+        <div class="tools"><span class="tool">PVC</span><span class="tool">StorageClass</span><span class="tool">StatefulSet</span></div>
+      </div>
+      <span class="badge wait">Locked</span>
+    </div>
+
+    <div class="lab soon a" style="--i:7">
+      <div class="idx">05</div>
+      <div class="body">
+        <h3>Health, scheduling & autoscaling</h3>
+        <p>Liveness/readiness probes, requests & limits, the Horizontal Pod Autoscaler, taints & affinity.</p>
+        <div class="tools"><span class="tool">probes</span><span class="tool">HPA</span><span class="tool">limits</span></div>
+      </div>
+      <span class="badge wait">Locked</span>
+    </div>
+
+    <div class="lab soon a" style="--i:8">
+      <div class="idx">06</div>
+      <div class="body">
+        <h3>Security basics</h3>
+        <p>RBAC (Roles + Bindings), ServiceAccounts for workloads, and Network Policies to lock down pod traffic.</p>
+        <div class="tools"><span class="tool">RBAC</span><span class="tool">ServiceAccount</span><span class="tool">NetworkPolicy</span></div>
+      </div>
+      <span class="badge wait">Locked</span>
+    </div>
+
+    <div class="lab soon a" style="--i:9">
+      <div class="idx">07</div>
+      <div class="body">
+        <h3>Packaging with Helm</h3>
+        <p>Install charts, template your own app, manage releases and values. Kustomize overlays as a bonus.</p>
+        <div class="tools"><span class="tool">helm</span><span class="tool">charts</span><span class="tool">kustomize</span></div>
+      </div>
+      <span class="badge wait">Locked</span>
+    </div>
+
+    <div class="lab soon a" style="--i:10">
+      <div class="idx">08</div>
+      <div class="body">
+        <h3>GitOps & the ecosystem</h3>
+        <p>ArgoCD syncing the cluster to a Git repo, plus observability with metrics-server and Prometheus/Grafana.</p>
+        <div class="tools"><span class="tool">ArgoCD</span><span class="tool">Prometheus</span><span class="tool">k9s</span></div>
+      </div>
+      <span class="badge wait">Locked</span>
+    </div>
+
+  </div>
+
+  <div class="section-label a"><span class="d"></span>Reference & notes</div>
+  <div class="res">
+    <a class="rcard gold" href="architecture-and-tools.html" style="grid-column:1 / -1;">
+      <div class="rt">Architecture & tools — start here for the big picture →</div>
+      <div class="rd">What every tool is (minikube, kubectl, helm, kind, managed K8s), the cluster's control-plane and worker-node sections, how one command flows through the whole system, and how it's used in the real world. The mental model behind every lab.</div>
+    </a>
+    <a class="rcard" href="roadmap.html">
+      <div class="rt">The full roadmap →</div>
+      <div class="rd">Every concept and object, mapped block by block. Skim it when you want the big picture behind a lab.</div>
+    </a>
+    <a class="rcard" href="notes/Kubernetes-One-Day-Roadmap.html">
+      <div class="rt">Roadmap notes →</div>
+      <div class="rd">The markdown notes version, rendered. The spine to remember: Pod → Deployment → Service → Ingress → Config → PVC → RBAC → Helm.</div>
+    </a>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · ~/Desktop/Study/Kubernetes · built for doing, not memorizing</div>
+
+</div>
+</body>
+</html>

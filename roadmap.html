@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes in One Day — Roadmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-display:'Fraunces',Georgia,serif; --font-body:'IBM Plex Sans',system-ui,sans-serif; --font-mono:'IBM Plex Mono','SF Mono',Consolas,monospace;
+    --bg:#f2f4fb; --surface:#ffffff; --surface2:#e9edf9; --surface-elevated:#ffffff;
+    --border:rgba(30,45,80,0.11); --border-bright:rgba(30,45,80,0.22); --text:#1a2136; --text-dim:#5a6685;
+    --accent:#2b57c4; --accent-dim:rgba(43,87,196,0.09); --gold:#9a6b15; --gold-dim:rgba(154,107,21,0.11);
+    --green:#2f7d4d; --green-dim:rgba(47,125,77,0.13); --red:#b3401f; --red-dim:rgba(179,64,31,0.10); --teal:#0e7490; --teal-dim:rgba(14,116,137,0.10);
+    --purple:#6d3f9e; --purple-dim:rgba(109,63,158,0.11);
+  }
+  @media (prefers-color-scheme: dark){ :root{
+    --bg:#0f131c; --surface:#171d2a; --surface2:#1f2738; --surface-elevated:#1c2333;
+    --border:rgba(255,255,255,0.08); --border-bright:rgba(255,255,255,0.18); --text:#e7eaf3; --text-dim:#98a2ba;
+    --accent:#6f9bf0; --accent-dim:rgba(111,155,240,0.15); --gold:#d9af52; --gold-dim:rgba(217,175,82,0.14);
+    --green:#88c86a; --green-dim:rgba(136,200,106,0.15); --red:#e08a63; --red-dim:rgba(224,138,99,0.14); --teal:#4cc4d6; --teal-dim:rgba(76,196,214,0.14);
+    --purple:#b28ad9; --purple-dim:rgba(178,138,217,0.15);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{ background:var(--bg); background-image:radial-gradient(ellipse at 12% 0%,var(--accent-dim) 0%,transparent 45%),radial-gradient(ellipse at 88% 6%,var(--gold-dim) 0%,transparent 42%); background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68; padding:48px 24px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word; }
+  .wrap{ max-width:900px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .45s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important;} }
+
+  .kicker{ font-family:var(--font-mono); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:2.5px; color:var(--accent); margin-bottom:12px; }
+  h1{ font-family:var(--font-display); font-size:clamp(33px,5.4vw,54px); font-weight:500; line-height:1.03; letter-spacing:-0.5px; }
+  h1 em{ font-style:italic; color:var(--accent); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:14px; max-width:66ch; }
+
+  .pillars{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:24px; }
+  .pillar{ background:var(--surface-elevated); border:1px solid var(--border); border-top:3px solid var(--pc,var(--accent)); border-radius:11px; padding:13px 14px; }
+  .pillar .n{ font-family:var(--font-mono); font-size:20px; font-weight:700; color:var(--pc,var(--accent)); line-height:1; }
+  .pillar .t{ font-weight:600; font-size:13px; margin-top:7px; line-height:1.3; }
+  .pillar .s{ font-size:11px; color:var(--text-dim); margin-top:3px; line-height:1.35; }
+  @media (max-width:640px){ .pillars{ grid-template-columns:1fr 1fr; } }
+
+  .sec-head{ display:flex; align-items:center; gap:14px; margin:50px 0 14px; }
+  .sec-num{ font-family:var(--font-mono); font-size:13px; font-weight:600; color:var(--accent); border:1px solid var(--border-bright); border-radius:9px; padding:7px 10px; flex-shrink:0; background:var(--surface); }
+  .sec-kicker{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.6px; color:var(--text-dim); margin-bottom:2px; }
+  .sec-head h2{ font-family:var(--font-display); font-size:26px; font-weight:500; line-height:1.1; letter-spacing:-0.3px; }
+  p{ margin:0 0 15px; } p strong{ color:var(--text); font-weight:600; } .big{ font-size:17px; }
+
+  /* schedule blocks */
+  .block{ background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--bc,var(--accent)); border-radius:12px; padding:16px 18px; margin-bottom:12px; box-shadow:0 1px 6px rgba(20,30,60,0.04); }
+  .block .bhead{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  .block .btitle{ font-family:var(--font-display); font-size:19px; font-weight:600; }
+  .block .btitle .bn{ font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--bc,var(--accent)); margin-right:8px; }
+  .block .time{ font-family:var(--font-mono); font-size:11px; font-weight:600; color:var(--text-dim); background:var(--surface2); padding:3px 9px; border-radius:6px; white-space:nowrap; }
+  .block ul{ list-style:none; margin:0; }
+  .block li{ position:relative; padding-left:16px; margin-bottom:6px; font-size:13.8px; line-height:1.5; }
+  .block li::before{ content:'›'; position:absolute; left:0; color:var(--bc,var(--accent)); font-weight:700; }
+  .block li strong{ color:var(--text); font-weight:700; }
+  .block li .why{ color:var(--text-dim); }
+
+  .table-wrap{ background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin:16px 0; box-shadow:0 1px 6px rgba(20,30,60,0.04); }
+  .table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table.dt{ width:100%; border-collapse:collapse; font-size:13.5px; line-height:1.5; }
+  table.dt th{ background:var(--surface2); font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); text-align:left; padding:11px 14px; border-bottom:2px solid var(--border-bright); white-space:nowrap; }
+  table.dt td{ padding:12px 14px; border-bottom:1px solid var(--border); vertical-align:top; }
+  table.dt tbody tr:last-child td{ border-bottom:none; }
+  table.dt tbody tr:nth-child(even){ background:var(--accent-dim); }
+  table.dt .lead{ font-weight:600; color:var(--text); white-space:nowrap; }
+  code{ font-family:var(--font-mono); font-size:0.85em; background:var(--accent-dim); color:var(--accent); padding:1px 6px; border-radius:4px; }
+
+  .pipe{ display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:18px 0; }
+  .pipe .stage{ flex:1 1 150px; background:var(--surface); border:1px solid var(--border); border-top:3px solid var(--sc,var(--accent)); border-radius:11px; padding:12px 13px; min-width:140px; }
+  .pipe .stage .n{ font-family:var(--font-mono); font-size:8.5px; font-weight:700; letter-spacing:1px; color:var(--sc,var(--accent)); text-transform:uppercase; }
+  .pipe .stage .svc{ font-family:var(--font-display); font-weight:600; font-size:15px; margin-top:5px; line-height:1.12; }
+  .pipe .stage .d{ font-size:10.5px; color:var(--text-dim); margin-top:5px; line-height:1.35; }
+  .pipe .arrow{ align-self:center; color:var(--accent); font-size:16px; font-weight:700; flex:0 0 auto; }
+  @media(max-width:680px){ .pipe{ flex-direction:column; } .pipe .arrow{ transform:rotate(90deg); align-self:flex-start; margin-left:14px; } }
+
+  .callout{ padding:16px 20px; border-radius:10px; border-left:4px solid var(--cb,var(--accent)); background:var(--cbg,var(--accent-dim)); margin:18px 0; }
+  .callout--intuition{ --cb:var(--teal); --cbg:var(--teal-dim); } .callout--hook{ --cb:var(--gold); --cbg:var(--gold-dim); } .callout--trap{ --cb:var(--red); --cbg:var(--red-dim); } .callout--relief{ --cb:var(--green); --cbg:var(--green-dim); }
+  .callout__t{ font-family:var(--font-mono); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1.5px; color:var(--cb,var(--accent)); margin-bottom:7px; }
+  .callout p{ margin:0 0 8px; font-size:14.5px; } .callout p:last-child{ margin:0; } .callout strong{ color:var(--text); font-weight:700; }
+
+  hr.rule{ border:none; height:1px; background:var(--border); margin:36px 0 0; }
+  footer{ margin-top:22px; font-family:var(--font-mono); font-size:11px; color:var(--text-dim); opacity:0.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="a" style="--i:0">
+    <div class="kicker">Study · ~/Desktop/Study/Kubernetes · one-day roadmap</div>
+    <h1>Kubernetes in <em>one day</em></h1>
+    <p class="lede">You won't master it in a day, but you can build the <strong>complete mental model</strong> and meet <strong>every core object</strong> so nothing is a mystery afterward. This is the topic list, ordered, time-boxed to roughly one focused day (~8.5 hours). Learn concepts, not internals; the deep dives come later.</p>
+    <div class="pillars a" style="--i:1">
+      <div class="pillar" style="--pc:var(--accent)"><div class="n">9</div><div class="t">topic blocks</div><div class="s">why → architecture → objects → ops</div></div>
+      <div class="pillar" style="--pc:var(--gold)"><div class="n">~8.5h</div><div class="t">focused day</div><div class="s">with breaks, realistic</div></div>
+      <div class="pillar" style="--pc:var(--green)"><div class="n">1</div><div class="t">core idea</div><div class="s">declarative desired state</div></div>
+      <div class="pillar" style="--pc:var(--purple)"><div class="n">~15</div><div class="t">objects to know</div><div class="s">Pod, Deployment, Service…</div></div>
+    </div>
+  </div>
+
+  <div class="callout callout--intuition a" style="--i:2">
+    <div class="callout__t">The one idea everything hangs on</div>
+    <p>Kubernetes is <strong>declarative</strong>: you describe the <em>desired state</em> ("I want 3 replicas of this container, reachable here"), submit it to the API, and K8s <strong>continuously reconciles</strong> reality toward that state. Every object and controller is a variation on that loop. Hold this and the rest is just vocabulary.</p>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">▦</span><div><div class="sec-kicker">The day at a glance</div><h2>Order and time budget</h2></div></div>
+  <div class="pipe a" style="--i:1">
+    <div class="stage" style="--sc:var(--accent)"><div class="n">Blocks 0–1</div><div class="svc">Foundations</div><div class="d">Why + architecture · 1.5h</div></div>
+    <span class="arrow">&rarr;</span>
+    <div class="stage" style="--sc:var(--purple)"><div class="n">Blocks 2–4</div><div class="svc">The objects</div><div class="d">Workloads, network, config · 4.25h</div></div>
+    <span class="arrow">&rarr;</span>
+    <div class="stage" style="--sc:var(--gold)"><div class="n">Blocks 5–7</div><div class="svc">Run it well</div><div class="d">Scaling, security, ops · 2.75h</div></div>
+  </div>
+
+  <!-- BLOCK 0 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">01</span><div><div class="sec-kicker">Foundations</div><h2>Why Kubernetes exists</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--accent)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 0</span>Containers &amp; the problem</div><span class="time">~30 min</span></div>
+    <ul>
+      <li><strong>Containers recap</strong> <span class="why">— images vs containers, why Docker packages an app + its deps (the one prerequisite).</span></li>
+      <li><strong>The orchestration problem</strong> <span class="why">— running hundreds of containers across many machines: scheduling, healing, scaling, networking, updates. Doing it by hand doesn't scale.</span></li>
+      <li><strong>What K8s is</strong> <span class="why">— an open-source container orchestrator that runs your desired state for you.</span></li>
+      <li><strong>K8s vs Docker/Compose/Swarm</strong> <span class="why">— Docker builds/runs one container; K8s orchestrates many across a cluster.</span></li>
+    </ul>
+  </div>
+
+  <div class="block a" style="--i:2" style="--bc:var(--accent)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 1</span>Cluster architecture</div><span class="time">~60 min</span></div>
+    <ul>
+      <li><strong>Control plane vs worker nodes</strong> <span class="why">— the brain vs the muscle.</span></li>
+      <li><strong>Control plane</strong>: <strong>API server</strong> (front door), <strong>etcd</strong> (the cluster's database of state), <strong>scheduler</strong> (places pods on nodes), <strong>controller manager</strong> (runs the reconcile loops).</li>
+      <li><strong>Node components</strong>: <strong>kubelet</strong> (agent that runs pods), <strong>kube-proxy</strong> (networking), <strong>container runtime</strong> (containerd).</li>
+      <li><strong>The reconciliation loop</strong> <span class="why">— controllers watch desired vs actual and act to close the gap.</span></li>
+      <li><strong>kubectl</strong> <span class="why">— how you talk to the API server; everything is an API object.</span></li>
+    </ul>
+  </div>
+  <div class="pipe a" style="--i:3">
+    <div class="stage" style="--sc:var(--accent)"><div class="n">You</div><div class="svc">kubectl</div><div class="d">apply desired state (YAML)</div></div>
+    <span class="arrow">&rarr;</span>
+    <div class="stage" style="--sc:var(--accent)"><div class="n">Control plane</div><div class="svc">API + etcd + scheduler + controllers</div><div class="d">store &amp; reconcile</div></div>
+    <span class="arrow">&rarr;</span>
+    <div class="stage" style="--sc:var(--gold)"><div class="n">Worker nodes</div><div class="svc">kubelet runs Pods</div><div class="d">actual state</div></div>
+  </div>
+
+  <!-- BLOCK 2 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">02</span><div><div class="sec-kicker">The heart</div><h2>Workload objects</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--purple)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 2</span>Pods and their controllers</div><span class="time">~120 min</span></div>
+    <ul>
+      <li><strong>Pod</strong> <span class="why">— the smallest unit: one (or a few) containers sharing network + storage. Ephemeral, you rarely create them directly.</span></li>
+      <li><strong>ReplicaSet</strong> <span class="why">— keeps N identical pods alive (self-healing). Managed for you by Deployments.</span></li>
+      <li><strong>Deployment</strong> <span class="why">— the one you actually use: rolling updates, rollbacks, scaling stateless apps.</span></li>
+      <li><strong>Labels &amp; selectors</strong> <span class="why">— key/value tags that glue objects together (how a Service finds its pods).</span></li>
+      <li><strong>Namespaces</strong> <span class="why">— logical partitions of a cluster (teams/envs).</span></li>
+      <li><strong>StatefulSet</strong> <span class="why">— stable identity + storage for stateful apps (databases).</span></li>
+      <li><strong>DaemonSet</strong> <span class="why">— exactly one pod per node (log/monitoring agents).</span></li>
+      <li><strong>Job / CronJob</strong> <span class="why">— run-to-completion tasks / scheduled tasks.</span></li>
+    </ul>
+  </div>
+  <div class="callout callout--trap a" style="--i:2">
+    <div class="callout__t">Differentiate the controllers</div>
+    <p><strong>Deployment</strong> = stateless, interchangeable pods (web apps). <strong>StatefulSet</strong> = each pod has a stable name + its own persistent storage (databases, clustered apps). <strong>DaemonSet</strong> = one per node (agents). <strong>Job/CronJob</strong> = finite work, not always-on.</p>
+  </div>
+
+  <!-- BLOCK 3 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">03</span><div><div class="sec-kicker">Connecting things</div><h2>Networking &amp; exposure</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--purple)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 3</span>Services, Ingress, DNS</div><span class="time">~75 min</span></div>
+    <ul>
+      <li><strong>Pod network model</strong> <span class="why">— every pod gets its own IP; flat network via a CNI plugin. Pod IPs are ephemeral, which is why you need Services.</span></li>
+      <li><strong>Service</strong> <span class="why">— a stable address + load balancing in front of a set of pods (found by label selector).</span></li>
+      <li><strong>Service types</strong>: <strong>ClusterIP</strong> (internal only), <strong>NodePort</strong> (a port on every node), <strong>LoadBalancer</strong> (cloud LB), <strong>ExternalName</strong> (DNS alias).</li>
+      <li><strong>Ingress + Ingress Controller</strong> <span class="why">— HTTP(S) routing by host/path into the cluster (one entry point for many services).</span></li>
+      <li><strong>CoreDNS</strong> <span class="why">— in-cluster DNS so services are reachable by name.</span></li>
+    </ul>
+  </div>
+  <div class="callout callout--trap a" style="--i:2">
+    <div class="callout__t">Service vs Ingress · and the 3 service types</div>
+    <p><strong>Service</strong> gives pods a stable internal endpoint; <strong>Ingress</strong> is the HTTP router that exposes services to the outside by host/path. Types by reach: <strong>ClusterIP</strong> (in-cluster) → <strong>NodePort</strong> (node port, dev) → <strong>LoadBalancer</strong> (public cloud LB, prod).</p>
+  </div>
+
+  <!-- BLOCK 4 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">04</span><div><div class="sec-kicker">Data &amp; config</div><h2>Configuration &amp; storage</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--purple)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 4</span>ConfigMaps, Secrets, Volumes</div><span class="time">~60 min</span></div>
+    <ul>
+      <li><strong>ConfigMap</strong> <span class="why">— non-sensitive config, injected as env vars or files.</span></li>
+      <li><strong>Secret</strong> <span class="why">— sensitive values (base64, not encrypted by default — know that caveat).</span></li>
+      <li><strong>Volumes</strong> <span class="why">— ephemeral (<code>emptyDir</code>) vs persistent; <code>hostPath</code> exists but avoid in prod.</span></li>
+      <li><strong>PV / PVC / StorageClass</strong> <span class="why">— PersistentVolume = the actual storage; PVC = a pod's request/claim for storage; StorageClass = dynamic provisioning template.</span></li>
+    </ul>
+  </div>
+  <div class="callout callout--trap a" style="--i:2">
+    <div class="callout__t">PV vs PVC vs StorageClass · ConfigMap vs Secret</div>
+    <p><strong>PV</strong> = the supply (a real disk). <strong>PVC</strong> = the demand (a pod says "I need 10Gi"). <strong>StorageClass</strong> = the factory that makes a PV on demand. <strong>ConfigMap</strong> = plain config; <strong>Secret</strong> = the same idea but for sensitive data.</p>
+  </div>
+
+  <!-- BLOCK 5 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">05</span><div><div class="sec-kicker">Keeping it healthy</div><h2>Scheduling, health, scaling</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--gold)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 5</span>Probes, resources, autoscaling</div><span class="time">~60 min</span></div>
+    <ul>
+      <li><strong>Requests &amp; limits</strong> <span class="why">— how much CPU/memory a pod asks for vs its ceiling; drives scheduling.</span></li>
+      <li><strong>Probes</strong>: <strong>liveness</strong> (restart if dead), <strong>readiness</strong> (hold traffic until ready), <strong>startup</strong> (slow starters).</li>
+      <li><strong>Self-healing</strong> <span class="why">— restart policies + controllers replace failed pods automatically.</span></li>
+      <li><strong>Horizontal Pod Autoscaler (HPA)</strong> <span class="why">— add/remove pods by CPU/metrics. Cluster Autoscaler adds nodes (concept).</span></li>
+      <li><strong>Placement control</strong> <span class="why">— nodeSelector, affinity/anti-affinity, taints &amp; tolerations (know what they do).</span></li>
+    </ul>
+  </div>
+
+  <!-- BLOCK 6 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">06</span><div><div class="sec-kicker">Access control</div><h2>Security basics</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--gold)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 6</span>RBAC, ServiceAccounts, policies</div><span class="time">~45 min</span></div>
+    <ul>
+      <li><strong>AuthN vs AuthZ</strong> <span class="why">— who you are vs what you're allowed to do.</span></li>
+      <li><strong>RBAC</strong>: <strong>Role</strong> / <strong>ClusterRole</strong> (permissions) + <strong>RoleBinding</strong> / <strong>ClusterRoleBinding</strong> (who gets them). Role = namespaced, ClusterRole = cluster-wide.</li>
+      <li><strong>ServiceAccounts</strong> <span class="why">— identities for pods/workloads (not humans).</span></li>
+      <li><strong>Admission controllers</strong> <span class="why">— gatekeepers that validate/mutate requests before they're stored (concept).</span></li>
+      <li><strong>Network Policies</strong> <span class="why">— firewall rules restricting pod-to-pod traffic.</span></li>
+    </ul>
+  </div>
+
+  <!-- BLOCK 7 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">07</span><div><div class="sec-kicker">Working with it</div><h2>Operating &amp; packaging</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--gold)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 7</span>kubectl, YAML, Helm, GitOps</div><span class="time">~60 min</span></div>
+    <ul>
+      <li><strong>Manifest structure</strong> <span class="why">— every object is <code>apiVersion</code>, <code>kind</code>, <code>metadata</code>, <code>spec</code>.</span></li>
+      <li><strong>kubectl essentials</strong> <span class="why">— see the table below.</span></li>
+      <li><strong>Rolling updates &amp; rollbacks</strong> <span class="why">— how Deployments ship new versions safely.</span></li>
+      <li><strong>Helm</strong> <span class="why">— the package manager: charts, releases, values (templated, reusable manifests).</span></li>
+      <li><strong>Kustomize</strong> <span class="why">— overlay/patch manifests per environment (concept).</span></li>
+      <li><strong>GitOps / ArgoCD</strong> <span class="why">— Git is the source of truth; a controller syncs the cluster to match the repo.</span></li>
+    </ul>
+  </div>
+  <div class="table-wrap a" style="--i:2"><div class="table-scroll">
+  <table class="dt">
+    <thead><tr><th>kubectl command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="lead">get / describe</td><td>List objects · show full detail + events</td></tr>
+      <tr><td class="lead">apply -f</td><td>Create/update from a YAML manifest (declarative)</td></tr>
+      <tr><td class="lead">logs</td><td>Read a pod's container logs</td></tr>
+      <tr><td class="lead">exec -it</td><td>Shell into a running container</td></tr>
+      <tr><td class="lead">port-forward</td><td>Tunnel a local port to a pod/service</td></tr>
+      <tr><td class="lead">rollout status / undo</td><td>Watch a rollout · roll back a Deployment</td></tr>
+    </tbody>
+  </table>
+  </div></div>
+
+  <!-- BLOCK 8 -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">08</span><div><div class="sec-kicker">Awareness only</div><h2>Ecosystem (name-check)</h2></div></div>
+  <div class="block a" style="--i:1" style="--bc:var(--teal)">
+    <div class="bhead"><div class="btitle"><span class="bn">BLOCK 8</span>The world around K8s</div><span class="time">~15 min</span></div>
+    <ul>
+      <li><strong>Managed K8s</strong> <span class="why">— EKS (AWS), GKE (Google), AKS (Azure): the control plane is run for you.</span></li>
+      <li><strong>Observability</strong> <span class="why">— metrics-server, Prometheus + Grafana (concept).</span></li>
+      <li><strong>CRDs &amp; Operators</strong> <span class="why">— extend K8s with your own object types + controllers (concept only for day 1).</span></li>
+    </ul>
+  </div>
+
+  <!-- WHAT TO SKIP -->
+  <div class="sec-head a" style="--i:0"><span class="sec-num">✕</span><div><div class="sec-kicker">Protect your day</div><h2>What to skip on day 1</h2></div></div>
+  <div class="callout callout--relief a" style="--i:1">
+    <div class="callout__t">Don't rabbit-hole here</div>
+    <p>Skip: installing a cluster from scratch (kubeadm), CNI internals, writing custom controllers/operators, etcd tuning, and deep networking (kube-proxy iptables/IPVS). Learn what these <em>are</em>, not how they work internally. Use a throwaway local cluster (<strong>minikube</strong> or <strong>kind</strong>) to run a Pod, a Deployment, and a Service, that hands-on hour cements more than any reading.</p>
+  </div>
+
+  <div class="callout callout--hook a" style="--i:2">
+    <div class="callout__t">If you only remember one path</div>
+    <p><strong>Pod → Deployment → Service → Ingress → ConfigMap/Secret → PVC → RBAC → Helm.</strong> Everything else attaches to that spine. Get comfortable applying those eight as YAML and you understand Kubernetes.</p>
+  </div>
+
+  <hr class="rule">
+  <footer>Kubernetes one-day roadmap · concepts over internals · maps to UDAAN Batch 11 K8s module (RBAC, PV/PVC, StorageClass, Helm, ArgoCD/GitOps) · built 05 Jul 2026</footer>
+</div>
+</body>
+</html>

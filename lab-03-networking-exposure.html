@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 3 — Networking & Exposure · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+  .cmd code .p{ color:var(--node); }
+  .cmd code .s{ color:#7fd0a3; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; } .file code .c{ color:#6b8199; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note.warn{ border-left-color:var(--red); background:var(--red-dim); }
+  .note.warn .nt{ color:var(--red); }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .tbl-wrap{ overflow-x:auto; border:1px solid var(--border); border-radius:12px; margin:0 0 20px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; min-width:600px; }
+  thead th{ background:var(--surface2); text-align:left; padding:11px 14px; font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1px; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--border); }
+  tbody td{ padding:11px 14px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:nth-child(even){ background:rgba(150,180,220,0.035); }
+  td code{ font-family:var(--font-mono); font-size:12px; color:var(--node); font-weight:600; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 3 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Networking & Access</div>
+    <h1>Reach your app <em>from anywhere</em></h1>
+    <p class="lede">Service types (ClusterIP, NodePort, LoadBalancer), Ingress + HTTP routing by path, pods finding each other by DNS name. About 50 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">The problem</div><h2>Why Services exist</h2></div></div>
+    <p class="goal">Goal: understand the networking problem Services solve.</p>
+
+    <p>Pods are ephemeral — they die and get replaced. Their IPs change constantly. But your users need a <b>stable address</b> to reach your app.</p>
+
+    <div class="why"><span class="wt">the gap</span><span><b>Pods have IPs that change.</b> Users need addresses that don't. A <b>Service</b> is the stable address that routes to whatever pods are running right now.</span></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · see the problem</span><button class="copy">copy</button></div><pre><code><span class="c"># Every pod has an IP, but it's ephemeral:</span>
+kubectl get pods -o wide
+
+<span class="c"># Delete a pod — it's replaced with a new IP:</span>
+POD=$(kubectl get pod -l app=web -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod $POD
+kubectl get pods -o wide     <span class="c"># notice the IP changed</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>If you hardcoded a pod IP and it dies, the IP is gone. Services fix this: they find pods by <b>label</b>, not by name. If a pod dies, the Service automatically routes to a new one.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> you've seen a pod die and get replaced with a new IP.</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Service types</div><h2>Three ways to expose your app</h2></div></div>
+    <p class="goal">Goal: learn the three Service types and when to use each.</p>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Service Type</th><th>Access from</th><th>Use case</th><th>Cluster IP</th></tr></thead>
+      <tbody>
+        <tr><td><code>ClusterIP</code></td><td>Inside cluster only</td><td>Internal pods talking to each other. Default.</td><td>10.x.x.x</td></tr>
+        <tr><td><code>NodePort</code></td><td>Outside cluster via node IP</td><td>Exposing to users via a port on the node. What Lab 1 used.</td><td>10.x.x.x</td></tr>
+        <tr><td><code>LoadBalancer</code></td><td>Outside cluster via cloud LB</td><td>Production: cloud provisions a real load balancer. AWS, Google, Azure only.</td><td>10.x.x.x</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="why"><span class="wt">why</span><span>Each type adds a <b>layer of routing</b>. ClusterIP = inside only. NodePort = add a node-level port. LoadBalancer = add a cloud load balancer (and assign an external IP).</span></div>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">ClusterIP</div><h2>Internal service discovery</h2></div></div>
+    <p class="goal">Goal: create a ClusterIP Service and reach it from inside another pod.</p>
+
+    <p>First, delete the NodePort Service from Lab 1 and create a ClusterIP:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl delete service web
+kubectl create service clusterip web --tcp=80:80
+kubectl get service web</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+web    ClusterIP   10.103.245.38   &lt;none&gt;        80/TCP    3s</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>ClusterIP gives your Service a <b>stable internal IP</b> (10.x.x.x). It has no EXTERNAL-IP. Other pods inside the cluster can reach it. Outside users can't.</span></div>
+
+    <p style="margin-top:14px">Now prove it works by running a test pod:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl run -it test-pod --image=busybox --restart=Never -- wget -O- http://web
+<span class="c"># wget fetches the page. You'll see nginx's HTML.</span></code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> wget from inside the cluster reached the Service by its name (<code>web</code>).</span></div>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">DNS discovery</div><h2>Pods finding each other by name</h2></div></div>
+    <p class="goal">Goal: understand in-cluster DNS so pods don't need to know IPs.</p>
+
+    <p>How did the test pod find the Service by the name <code>web</code>? <b>CoreDNS.</b></p>
+
+    <div class="why"><span class="wt">how it works</span><span>Every pod gets CoreDNS as its nameserver. When you query <code>web</code>, CoreDNS resolves it to the Service's ClusterIP (10.103.245.38). Pods talk to the name, not the IP.</span></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Run a test pod and resolve the name:</span>
+kubectl run -it test-pod2 --image=busybox --restart=Never -- nslookup web
+<span class="c"># Output: web resolves to 10.x.x.x (the Service's ClusterIP)</span></code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> <code>nslookup web</code> resolved to the Service's IP.</span></div>
+  </section>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Back to NodePort</div><h2>Expose to the outside</h2></div></div>
+    <p class="goal">Goal: recreate a NodePort Service so you can reach the app from your browser again.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl delete service web
+kubectl create service nodeport web --tcp=80:80 --node-port=30080
+kubectl get service web
+
+<span class="c"># Reach it via minikube:</span>
+minikube service web --url</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME   TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+web    NodePort   10.103.245.38   &lt;none&gt;        80:30080/TCP   2s
+
+http://127.0.0.1:52xxx     <span class="c">← open this in your browser</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>NodePort opens a port on every node (30080 here). Traffic to that port gets routed to the Service, which picks a healthy pod. You exposed the app to the outside.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> opened the URL in your browser, saw nginx.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">HTTP routing</div><h2>Ingress: the smart entry point</h2></div></div>
+    <p class="goal">Goal: use Ingress to route HTTP by path (e.g. <code>/api</code> → different Service).</p>
+
+    <p>NodePort opens a port. <b>Ingress is smarter</b> — it routes HTTP traffic by host and path to different Services:</p>
+
+    <div class="why"><span class="wt">the idea</span><span><code>example.com</code> → main Service. <code>example.com/api</code> → api Service. <code>api.example.com</code> → different Service. One entry point, many routes.</span></div>
+
+    <p>Create another app to route to:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl create deployment api --image=nginx
+kubectl expose deployment api --port=80
+kubectl get service api</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>deployment.apps/api created
+service/api created
+
+NAME   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+api    ClusterIP   10.103.246.10   &lt;none&gt;        80/TCP    2s</code></pre></div>
+
+    <p style="margin-top:14px">Now create an Ingress that routes <code>/web</code> to the web Service and <code>/api</code> to the api Service:</p>
+    <div class="file"><div class="file-bar"><span class="fn">ingress.yaml</span><button class="copy">copy file</button></div><pre><code><span class="k">apiVersion</span>: networking.k8s.io/v1
+<span class="k">kind</span>: Ingress
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">app-ingress</span>
+<span class="k">spec</span>:
+  <span class="k">rules</span>:
+    - <span class="k">http</span>:
+        <span class="k">paths</span>:
+          - <span class="k">path</span>: <span class="v">/web</span>
+            <span class="k">pathType</span>: <span class="v">Prefix</span>
+            <span class="k">backend</span>:
+              <span class="k">service</span>:
+                <span class="k">name</span>: <span class="v">web</span>
+                <span class="k">port</span>:
+                  <span class="k">number</span>: <span class="v">80</span>
+          - <span class="k">path</span>: <span class="v">/api</span>
+            <span class="k">pathType</span>: <span class="v">Prefix</span>
+            <span class="k">backend</span>:
+              <span class="k">service</span>:
+                <span class="k">name</span>: <span class="v">api</span>
+                <span class="k">port</span>:
+                  <span class="k">number</span>: <span class="v">80</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f ingress.yaml
+kubectl get ingress
+
+<span class="c"># Check minikube's ingress controller:</span>
+minikube addons enable ingress
+kubectl get pods -n ingress-nginx</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME          CLASS   HOSTS   ADDRESS     PORTS   AGE
+app-ingress   nginx   *       10.x.x.x    80      5s
+
+ingress-nginx-controller-xxx   1/1   Running   0          10s</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Ingress is a <b>rule set</b> for HTTP routing. The <b>Ingress Controller</b> (nginx here) watches for Ingress objects and configures itself to route accordingly. One entry point, many paths.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Ingress created, controller pod running.</span></div>
+  </section>
+
+  <!-- ========== STEP 7 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">7</div><div class="meta"><div class="k">Test the routes</div><h2>Verify path-based routing</h2></div></div>
+    <p class="goal">Goal: reach different Services through different paths on the Ingress.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Get the Ingress IP (may take a moment):</span>
+kubectl get ingress app-ingress
+
+<span class="c"># From inside a pod, test both paths:</span>
+kubectl run -it test-pod3 --image=busybox --restart=Never -- sh
+<span class="c"># Inside the pod, run:</span>
+wget -O- http://10.x.x.x/web     <span class="c"># replace 10.x.x.x with the Ingress IP</span>
+wget -O- http://10.x.x.x/api</code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> both paths returned nginx HTML (same image, different Services).</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>Networking & service discovery</h2></div></div>
+
+    <p><strong>ClusterIP:</strong> Stable internal IP for pods to find each other. Default Service type.</p>
+    <p><strong>NodePort:</strong> Opens a port on each node. Users reach it via <code>nodeIP:port</code>.</p>
+    <p><strong>LoadBalancer:</strong> Cloud provisions a real LB. Only works on AWS/GCP/Azure.</p>
+    <p><strong>CoreDNS:</strong> In-cluster DNS. Pods query names (<code>web</code>, <code>api.default.svc</code>) and get IPs automatically.</p>
+    <p><strong>Ingress:</strong> HTTP(S) routing layer. Routes by path and host to different Services. One entry point, many routes.</p>
+    <p><strong>Pattern:</strong> ClusterIP (internal) → NodePort/LoadBalancer (external) → Ingress (smart HTTP routing).</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Next up · Lab 4</div>
+    <h3>Storage & stateful apps</h3>
+    <p>Apps like databases need persistent storage that survives pod restarts. Volumes, PersistentVolumeClaims (PVC), StorageClass, and StatefulSet for apps with stable identity.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 3 · Service types, Ingress, and in-cluster DNS</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>

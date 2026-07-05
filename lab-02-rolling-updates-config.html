@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 2 — Rolling Updates & Config · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+  .cmd code .p{ color:var(--node); }
+  .cmd code .s{ color:#7fd0a3; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; } .file code .c{ color:#6b8199; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note.warn{ border-left-color:var(--red); background:var(--red-dim); }
+  .note.warn .nt{ color:var(--red); }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+  .next ul{ margin:12px 0 0; padding-left:18px; color:var(--text-dim); } .next li{ margin-bottom:4px; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 2 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Updates & Config</div>
+    <h1>Zero-downtime deployments <em>+ injecting config</em></h1>
+    <p class="lede">Roll out a new app version one pod at a time (users never notice). Instantly rollback a bad deploy. Inject config and secrets into pods without rebuilding images. About 45 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">Start fresh</div><h2>Redeploy from Lab 1's YAML</h2></div></div>
+    <p class="goal">Goal: use Lab 1's declarative YAML so we have a known state to update.</p>
+
+    <p>If you still have the web Deployment running, skip to step 2. Otherwise:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>cat > web.yaml <<'EOF'
+<span class="k">apiVersion</span>: apps/v1
+<span class="k">kind</span>: Deployment
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">web</span>
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: <span class="v">3</span>
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>: { <span class="k">app</span>: <span class="v">web</span> }
+  <span class="k">template</span>:
+    <span class="k">metadata</span>:
+      <span class="k">labels</span>: { <span class="k">app</span>: <span class="v">web</span> }
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+        - <span class="k">name</span>: <span class="v">nginx</span>
+          <span class="k">image</span>: <span class="v">nginx:1.24</span>
+          <span class="k">ports</span>:
+            - <span class="k">containerPort</span>: <span class="v">80</span>
+<span class="c">---</span>
+<span class="k">apiVersion</span>: v1
+<span class="k">kind</span>: Service
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">web</span>
+<span class="k">spec</span>:
+  <span class="k">type</span>: NodePort
+  <span class="k">selector</span>: { <span class="k">app</span>: <span class="v">web</span> }
+  <span class="k">ports</span>:
+    - <span class="k">port</span>: <span class="v">80</span>
+      <span class="k">targetPort</span>: <span class="v">80</span>
+EOF
+
+kubectl apply -f web.yaml
+kubectl get pods</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>deployment.apps/web created
+service/web created
+
+NAME                    READY   STATUS    RESTARTS   AGE
+web-xxx-yyy             1/1     Running   0          5s
+web-xxx-zzz             1/1     Running   0          5s
+web-xxx-aaa             1/1     Running   0          5s</code></pre></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> 3 pods running with image <code>nginx:1.24</code>.</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">The update</div><h2>Change the image version</h2></div></div>
+    <p class="goal">Goal: update to <code>nginx:1.27</code> and watch Kubernetes roll it out one pod at a time, zero downtime.</p>
+
+    <p>Edit the YAML and change the image version:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · open web.yaml in your editor and change line with image: nginx:1.24 → nginx:1.27</span><button class="copy">copy</button></div><pre><code><span class="c"># Edit the file (use nano, vi, or your text editor):</span>
+nano web.yaml
+<span class="c"># Find the line: image: nginx:1.24</span>
+<span class="c"># Change to:     image: nginx:1.27</span>
+<span class="c"># Save & exit</span></code></pre></div>
+
+    <p style="margin-top:14px">Now apply the change and watch the rollout:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · two tabs</span><button class="copy">copy</button></div><pre><code><span class="c"># Tab A — watch pods get replaced:</span>
+kubectl get pods -w
+
+<span class="c"># Tab B — apply the new version:</span>
+kubectl apply -f web.yaml
+kubectl rollout status deployment/web</code></pre></div>
+
+    <div class="out"><div class="olbl">Tab A shows the cascade</div><pre><code>web-64c966cf88-xxx   1/1   Running     0
+web-64c966cf88-yyy   1/1   Running     0
+web-64c966cf88-zzz   1/1   Running     0
+web-85d4b8f9f2-aaa   0/1   ContainerCreating   0  <span class="c">← new pod (v1.27)</span>
+web-85d4b8f9f2-aaa   1/1   Running     0
+web-64c966cf88-xxx   1/1   Terminating 0         <span class="c">← old pod dies</span>
+web-85d4b8f9f2-bbb   0/1   ContainerCreating   0  <span class="c">← another new</span>
+web-85d4b8f9f2-bbb   1/1   Running     0
+web-64c966cf88-yyy   1/1   Terminating 0
+<span class="c">... (one more cycle)</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Kubernetes replaced pods <b>one at a time</b>, not all at once. While one is starting, the other two still serve traffic. This is a <b>rolling update</b> and it's how you deploy with zero downtime.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> <code>kubectl rollout status</code> says <code>deployment "web" successfully rolled out</code>. All 3 pods are now running nginx:1.27.</span></div>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Verify the rollout</div><h2>Check the image changed</h2></div></div>
+    <p class="goal">Goal: confirm all pods now run the new version.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl get pods -o wide
+<span class="c"># Look for IMAGE column, all should say nginx:1.27</span>
+
+kubectl describe deployment web | grep -A 5 'Image:'
+<span class="c"># Shows the current image the Deployment wants</span></code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME                    READY   IMAGE
+web-85d4b8f9f2-aaa      1/1     nginx:1.27
+web-85d4b8f9f2-bbb      1/1     nginx:1.27
+web-85d4b8f9f2-ccc      1/1     nginx:1.27
+
+Image:        nginx:1.27</code></pre></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> all 3 pods run the new version.</span></div>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">The undo</div><h2>Rollback a bad deploy</h2></div></div>
+    <p class="goal">Goal: pretend v1.27 was bad. Roll back to v1.24 instantly.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal · instant rollback</span><button class="copy">copy</button></div><pre><code>kubectl rollout undo deployment/web
+kubectl rollout status deployment/web
+kubectl get pods -o wide</code></pre></div>
+
+    <div class="out"><div class="olbl">pods go back to v1.24 instantly</div><pre><code>deployment.apps/web rolled back to revision 1
+
+NAME                    READY   IMAGE
+web-64c966cf88-aaa      1/1     nginx:1.24
+web-64c966cf88-bbb      1/1     nginx:1.24
+web-64c966cf88-ccc      1/1     nginx:1.24</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Kubernetes keeps a <b>rollout history</b>. One command undoes the whole deploy. This is how you recover from bad releases — no manual pod deletion, no downtime.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> rolled back to v1.24 instantly, pods restarted one at a time.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Inject config</div><h2>ConfigMap: put config inside the pod</h2></div></div>
+    <p class="goal">Goal: inject a config file (or env var) into the pod without rebuilding the image.</p>
+
+    <p>Create a ConfigMap with a simple message:</p>
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl create configmap app-config --from-literal=GREETING="Hello from Lab 2!"
+kubectl get configmap app-config
+kubectl describe configmap app-config</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>configmap/app-config created
+
+NAME         DATA   AGE
+app-config   1      3s
+
+Name:         app-config
+Namespace:    default
+Labels:       &lt;none&gt;
+Annotations:  &lt;none&gt;
+
+Data
+====
+GREETING:
+----
+Hello from Lab 2!</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>A <b>ConfigMap is a key-value store</b> that lives in Kubernetes. You create it once, then inject it into any pod without changing the image. Update the ConfigMap and redeploy the pod; the change takes effect.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> ConfigMap created with key <code>GREETING</code>.</span></div>
+  </section>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">Use the config</div><h2>Mount ConfigMap into a pod as env var</h2></div></div>
+    <p class="goal">Goal: inject the ConfigMap value into a pod's environment.</p>
+
+    <p>Update the Deployment YAML to use the ConfigMap:</p>
+    <div class="file"><div class="file-bar"><span class="fn">web.yaml (update the containers section)</span><button class="copy">copy file</button></div><pre><code>      <span class="k">containers</span>:
+        - <span class="k">name</span>: <span class="v">nginx</span>
+          <span class="k">image</span>: <span class="v">nginx:1.24</span>
+          <span class="k">ports</span>:
+            - <span class="k">containerPort</span>: <span class="v">80</span>
+          <span class="k">env</span>:                          <span class="c">← add this block</span>
+            - <span class="k">name</span>: <span class="v">GREETING</span>
+              <span class="k">valueFrom</span>:
+                <span class="k">configMapKeyRef</span>:
+                  <span class="k">name</span>: <span class="v">app-config</span>
+                  <span class="k">key</span>: <span class="v">GREETING</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Edit web.yaml and add the env section above, then:</span>
+kubectl apply -f web.yaml
+kubectl rollout status deployment/web</code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pods restarted; the new <code>env</code> is now injected.</span></div>
+  </section>
+
+  <!-- ========== STEP 7 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">7</div><div class="meta"><div class="k">Verify injection</div><h2>Read the env var inside the pod</h2></div></div>
+    <p class="goal">Goal: shell into a pod and confirm the env var is there.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>POD=$(kubectl get pod -l app=web -o jsonpath='{.items[0].metadata.name}')
+kubectl exec -it $POD -- env | grep GREETING</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>GREETING=Hello from Lab 2!</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>The ConfigMap value made it into the pod's environment. You can reference it in your app without hardcoding it. Change the ConfigMap, restart the pod, and the new value is there.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> env var <code>GREETING</code> is set inside the pod.</span></div>
+  </section>
+
+  <!-- ========== STEP 8 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">8</div><div class="meta"><div class="k">Sensitive data</div><h2>Secret: the ConfigMap for passwords</h2></div></div>
+    <p class="goal">Goal: create a Secret for sensitive values (API keys, passwords, tokens).</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl create secret generic db-secret --from-literal=DB_PASSWORD=super-secret-123
+kubectl get secret db-secret
+kubectl describe secret db-secret</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>secret/db-secret created
+
+NAME        TYPE     DATA   AGE
+db-secret   Opaque   1      2s
+
+Name:         db-secret
+Namespace:    default
+Labels:       &lt;none&gt;
+Annotations:  &lt;none&gt;
+
+Type:  Opaque
+
+Data
+====
+DB_PASSWORD:  16 bytes</code></pre></div>
+
+    <div class="note"><div class="nt">⚠️ Note</div><b>Secrets are base64-encoded, NOT encrypted by default.</b> The data is only hidden from casual inspection. For real security use encryption at rest (a cloud provider setting) or a secrets manager (Vault, AWS Secrets Manager). For learning, this is fine.</div>
+
+    <div class="why"><span class="wt">why</span><span>Secrets work like ConfigMaps but are meant for <b>sensitive values</b>. kubectl and dashboards hide their values by default. In production you'd use a real secrets manager, not Kubernetes Secrets.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Secret created with key <code>DB_PASSWORD</code>.</span></div>
+  </section>
+
+  <!-- ========== STEP 9 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">9</div><div class="meta"><div class="k">Use the secret</div><h2>Inject the Secret into the pod</h2></div></div>
+    <p class="goal">Goal: add the Secret as an env var, same pattern as ConfigMap.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">web.yaml (add to the env section)</span><button class="copy">copy file</button></div><pre><code>          <span class="k">env</span>:
+            - <span class="k">name</span>: <span class="v">GREETING</span>
+              <span class="k">valueFrom</span>:
+                <span class="k">configMapKeyRef</span>:
+                  <span class="k">name</span>: <span class="v">app-config</span>
+                  <span class="k">key</span>: <span class="v">GREETING</span>
+            - <span class="k">name</span>: <span class="v">DB_PASSWORD</span>       <span class="c">← add this</span>
+              <span class="k">valueFrom</span>:
+                <span class="k">secretKeyRef</span>:
+                  <span class="k">name</span>: <span class="v">db-secret</span>
+                  <span class="k">key</span>: <span class="v">DB_PASSWORD</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>kubectl apply -f web.yaml
+kubectl rollout status deployment/web</code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> pods restarted with both ConfigMap and Secret injected.</span></div>
+  </section>
+
+  <!-- ========== STEP 10 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">10</div><div class="meta"><div class="k">Verify both</div><h2>Check both env vars are there</h2></div></div>
+    <p class="goal">Goal: confirm ConfigMap and Secret both injected.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>POD=$(kubectl get pod -l app=web -o jsonpath='{.items[0].metadata.name}')
+kubectl exec -it $POD -- env | grep -E "GREETING|DB_PASSWORD"</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see both</div><pre><code>GREETING=Hello from Lab 2!
+DB_PASSWORD=super-secret-123</code></pre></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> both env vars are set.</span></div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>Zero-downtime deployments + config injection</h2></div></div>
+
+    <p><strong>Rolling updates:</strong> Change an image version in YAML → apply → Kubernetes rolls out one pod at a time with no downtime.</p>
+    <p><strong>Rollbacks:</strong> <code>kubectl rollout undo</code> instantly reverts to the previous version.</p>
+    <p><strong>ConfigMaps:</strong> Store non-sensitive config (messages, URLs, settings) and inject as env vars or files.</p>
+    <p><strong>Secrets:</strong> Store sensitive values (passwords, keys, tokens). Not encrypted by default, but hidden from casual inspection.</p>
+    <p><strong>Pattern:</strong> Both ConfigMaps and Secrets are injected the same way — as environment variables or mounted files. Your app reads them at startup.</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Next up · Lab 3</div>
+    <h3>Networking & exposure</h3>
+    <p>You've exposed your app as a Service (NodePort). Next: ClusterIP (internal only), LoadBalancer (cloud), Ingress (HTTP routing by host/path), and in-cluster DNS so pods find each other by name.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 2 · rolling updates, rollbacks, config & secrets</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
