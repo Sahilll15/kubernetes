@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 7 — Helm Package Manager · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 7 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Package Manager</div>
+    <h1>Install complex apps <em>with one command</em></h1>
+    <p class="lede">Helm: the Kubernetes package manager. Charts (reusable app packages), values (customization), releases (installed instances). About 30 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">The problem</div><h2>Why Helm exists</h2></div></div>
+    <p class="goal">Goal: understand the packaging problem Helm solves.</p>
+
+    <p>Deploying a real app takes many YAML files: Deployment, Service, ConfigMap, Secret, PVC, Ingress, RBAC roles, etc.</p>
+
+    <p><b>Without Helm:</b> You write and manage 10+ YAML files. To deploy the same app to dev, staging, and prod, you copy-paste and change values manually. Hard to version, hard to upgrade, easy to mess up.</p>
+
+    <p><b>With Helm:</b> <code>helm install my-db-release postgresql</code> installs an entire database stack (Deployment, Service, PVC, etc.) in one command. Version it, upgrade it, roll it back, customize it with values.</p>
+
+    <div class="why"><span class="wt">why</span><span><b>Helm = npm/pip for Kubernetes.</b> Package an app's YAML templates with configurable values. Publish to a repo. Install anywhere in one line.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Concept checkpoint:</strong> you understand why templating and packaging matter.</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Install Helm</div><h2>Get the tool</h2></div></div>
+    <p class="goal">Goal: install Helm and verify it works.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>brew install helm
+helm version</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>version.BuildInfo{Version:"v3.x.x", GitCommit:"...", GitTreeState:"clean"}</code></pre></div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Helm installed and working.</span></check>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Add a chart repo</div><h2>Find charts to install</h2></div></div>
+    <p class="goal">Goal: add the Bitnami chart repository and search for charts.</p>
+
+    <p>Charts live in repositories (like npm packages on npm registry). Bitnami is a popular source with pre-built charts for databases, web servers, etc.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code>helm repo add bitnami https://charts.bitnami.com/bitnami
+helm repo update
+helm search repo bitnami | head -20</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME                    CHART VERSION   APP VERSION
+bitnami/apache          9.3.4           2.4.58
+bitnami/mysql           9.3.4           8.0.35
+bitnami/postgresql      12.1.4          15.3
+bitnami/redis           17.3.7          7.0.12
+...</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Repos are like app stores. You add the repo URL once, then search and install from it. <code>helm search repo bitnami</code> lists all charts in that repo.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Bitnami repo added, charts visible.</span></check>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">Install a chart</div><h2>Deploy an app (Redis)</h2></div></div>
+    <p class="goal">Goal: install Redis using a chart in one command.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Install Redis with a custom release name:</span>
+helm install my-redis bitnami/redis --set auth.enabled=false
+sleep 5
+
+<span class="c"># See the release (installed instance):</span>
+helm list
+
+<span class="c"># See what Kubernetes objects were created:</span>
+kubectl get all -l app.kubernetes.io/instance=my-redis</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME      NAMESPACE   STATUS    CHART         VERSION
+my-redis  default     deployed  redis-17.3.7  7.0.12
+
+NAME                                READY   STATUS
+pod/my-redis-master-0               1/1     Running
+pod/my-redis-replicas-0             1/1     Running
+
+NAME                   TYPE        CLUSTER-IP
+svc/my-redis-master    ClusterIP   10.96.xxx
+svc/my-redis-replicas  ClusterIP   10.96.yyy</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>One command installed a StatefulSet, Services, and ConfigMaps. <code>--set auth.enabled=false</code> customized the chart. This is what Helm does: template + values = complete stack.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Redis deployed via Helm chart.</span></check>
+  </section>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Customize with values</div><h2>Tailor the chart to your needs</h2></div></div>
+    <p class="goal">Goal: create a values file and upgrade the release.</p>
+
+    <p>A <b>values file</b> is YAML that overrides chart defaults. Store it in Git, customize per environment.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">redis-values.yaml</span><button class="copy">copy file</button></div><pre><code>architecture: replication
+replica:
+  replicaCount: 3           <span class="c"># 3 replicas instead of default</span>
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi</code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Upgrade the release with new values:</span>
+helm upgrade my-redis bitnami/redis -f redis-values.yaml --set auth.enabled=false
+sleep 5
+
+<span class="c"># Verify:</span>
+helm get values my-redis
+kubectl get pods -l app.kubernetes.io/instance=my-redis</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Values files let you version your configuration and run the same chart across dev/staging/prod with different overrides. <code>helm upgrade</code> updates the release without reinstalling.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> release upgraded with custom values.</span></check>
+  </section>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">Rollback</div><h2>Undo a bad upgrade instantly</h2></div></div>
+    <p class="goal">Goal: roll back to a previous release version.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># See release history:</span>
+helm history my-redis
+
+<span class="c"># Rollback to the previous release:</span>
+helm rollback my-redis 1
+sleep 3
+
+<span class="c"># Verify:</span>
+helm list
+kubectl get pods -l app.kubernetes.io/instance=my-redis</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Helm tracks every release version. If an upgrade breaks things, <code>helm rollback</code> reverts to a previous version instantly — no downtime, no manual cleanup.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> rollback successful.</span></check>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>Package management for Kubernetes</h2></div></div>
+
+    <p><strong>Chart:</strong> A package of YAML templates (Deployment, Service, ConfigMap, etc.) with configurable values.</p>
+    <p><strong>Release:</strong> An installed instance of a chart. One chart can have many releases.</p>
+    <p><strong>Values:</strong> YAML file that customizes chart defaults. Version it in Git.</p>
+    <p><strong>Repo:</strong> A registry of charts (like npm, PyPI). Add with <code>helm repo add</code>.</p>
+    <p><strong>Install:</strong> <code>helm install [release-name] [chart]</code> deploys the chart and creates a release.</p>
+    <p><strong>Upgrade:</strong> <code>helm upgrade [release-name] [chart]</code> updates the release (rolling update).</p>
+    <p><strong>Rollback:</strong> <code>helm rollback [release-name] [revision]</code> reverts to a previous version instantly.</p>
+    <p><strong>Pattern:</strong> Chart (template) + values (config) = release (running app). Version both in Git.</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Next up · Lab 8</div>
+    <h3>GitOps & the ecosystem</h3>
+    <p>ArgoCD syncs Kubernetes to a Git repo. Observability: metrics-server, Prometheus, Grafana, and k9s dashboard.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 7 · Helm charts, values, and releases</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
