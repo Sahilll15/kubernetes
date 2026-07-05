@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 8 — GitOps & Observability · Kubernetes Hands-On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'DM Sans',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --bg:#0c1420; --surface:#111c2b; --surface2:#172436; --surface3:#1d2c42;
+    --border:rgba(255,255,255,0.09); --border-bright:rgba(255,255,255,0.20);
+    --text:#e7eef7; --text-dim:#93a6c0; --text-faint:#61748f;
+    --cp:#38c1cf; --cp-dim:rgba(56,193,207,0.13);
+    --node:#e6a93c; --node-dim:rgba(230,169,60,0.13);
+    --green:#6cc98a; --green-dim:rgba(108,201,138,0.14);
+    --red:#e37a5e; --red-dim:rgba(227,122,94,0.13);
+    --violet:#9d8cf0; --violet-dim:rgba(157,140,240,0.13);
+    --grid:rgba(120,160,210,0.05);
+  }
+  @media (prefers-color-scheme: light){ :root{
+    --bg:#eaeff6; --surface:#ffffff; --surface2:#f1f5fb; --surface3:#e6edf7;
+    --border:rgba(20,40,70,0.12); --border-bright:rgba(20,40,70,0.26);
+    --text:#132033; --text-dim:#4a5c76; --text-faint:#7c8ba3;
+    --cp:#0e7f8c; --cp-dim:rgba(14,127,140,0.10);
+    --node:#b0741a; --node-dim:rgba(176,116,26,0.11);
+    --green:#2f8b52; --green-dim:rgba(47,139,82,0.11);
+    --red:#c0512f; --red-dim:rgba(192,81,47,0.10);
+    --violet:#5b46c8; --violet-dim:rgba(91,70,200,0.10);
+    --grid:rgba(30,70,130,0.055);
+  }}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      radial-gradient(ellipse at 12% -5%,var(--cp-dim) 0%,transparent 50%),
+      radial-gradient(ellipse at 88% 6%,var(--node-dim) 0%,transparent 45%);
+    background-size:32px 32px,32px 32px,100% 100%,100% 100%;
+    background-attachment:fixed;
+    color:var(--text); font-family:var(--font-body); font-size:15.5px; line-height:1.68;
+    padding:46px 22px 80px; -webkit-font-smoothing:antialiased; overflow-wrap:break-word;
+  }
+  .wrap{ max-width:940px; margin:0 auto; }
+  @keyframes fadeUp{ from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+  .a{ animation:fadeUp .5s ease-out both; animation-delay:calc(var(--i,0)*.05s); }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;} }
+  a{ color:var(--cp); text-decoration:none; } a:hover{ text-decoration:underline; }
+
+  .top-nav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; font-family:var(--font-mono); font-size:12px; }
+  .top-nav .home{ color:var(--text-dim); }
+  .top-nav .tag{ color:var(--node); border:1px solid var(--border-bright); border-radius:20px; padding:5px 13px; }
+  .kicker{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:3px; color:var(--cp); margin-bottom:14px; }
+  h1{ font-family:var(--font-display); font-size:clamp(32px,5.2vw,50px); font-weight:600; line-height:1.04; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--node); }
+  .lede{ font-size:18px; color:var(--text-dim); margin-top:16px; max-width:66ch; }
+
+  .sec{ margin-top:56px; }
+  .sec-head{ display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .sec-num{ font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--bg); background:var(--node); border-radius:11px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-head .meta .k{ font-family:var(--font-mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.8px; color:var(--text-faint); }
+  .sec-head h2{ font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.1; letter-spacing:-.4px; }
+  p{ margin:0 0 14px; } p strong{ color:var(--text); font-weight:600; }
+  .goal{ font-size:15px; color:var(--text-dim); margin:-6px 0 18px; padding-left:55px; }
+  @media (max-width:560px){ .goal{ padding-left:0; } }
+
+  .cmd{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .cmd-bar{ display:flex; align-items:center; justify-content:space-between; padding:7px 13px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .cmd-bar .tag{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--node); }
+  .cmd-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .cmd-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .cmd-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .cmd pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .cmd code{ font-family:var(--font-mono); font-size:13.5px; line-height:1.7; color:#e9f0f8; white-space:pre; display:block; }
+  .cmd code .c{ color:#6b8199; }
+
+  .out{ background:var(--surface2); border:1px solid var(--border); border-left:2px solid var(--green); border-radius:0 10px 10px 0; margin:0 0 20px; }
+  .out .olbl{ font-family:var(--font-mono); font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); padding:8px 14px 0; }
+  .out pre{ margin:0; padding:6px 14px 13px; overflow-x:auto; }
+  .out code{ font-family:var(--font-mono); font-size:12.5px; line-height:1.6; color:var(--text-dim); white-space:pre; display:block; }
+
+  .why{ display:flex; gap:11px; align-items:flex-start; background:var(--cp-dim); border-radius:10px; padding:12px 15px; margin:0 0 20px; font-size:14px; color:var(--text-dim); }
+  .why .wt{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--cp); flex-shrink:0; padding-top:2px; }
+  .why strong{ color:var(--text); font-weight:600; }
+  .why code{ font-family:var(--font-mono); font-size:12.5px; background:var(--surface3); padding:1px 6px; border-radius:5px; color:var(--cp); }
+
+  .check{ display:flex; gap:12px; align-items:center; background:var(--green-dim); border:1px solid var(--border); border-radius:11px; padding:13px 16px; margin:0 0 20px; }
+  .check .cbox{ width:22px; height:22px; border-radius:6px; border:2px solid var(--green); flex-shrink:0; position:relative; }
+  .check .cbox::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--green); font-weight:700; font-size:14px; }
+  .check .ct{ font-size:14.5px; } .check .ct strong{ color:var(--text); }
+
+  .file{ background:#0a121d; border:1px solid var(--border-bright); border-radius:12px; margin:0 0 8px; overflow:hidden; }
+  .file-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 13px; background:rgba(230,169,60,0.10); border-bottom:1px solid rgba(255,255,255,0.07); }
+  .file-bar .fn{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--node); }
+  .file-bar .copy{ font-family:var(--font-mono); font-size:10.5px; color:#8aa0bd; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); border-radius:6px; padding:4px 10px; cursor:pointer; transition:all .15s; }
+  .file-bar .copy:hover{ background:rgba(255,255,255,0.13); color:#fff; }
+  .file-bar .copy.done{ color:var(--green); border-color:var(--green); }
+  .file pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .file code{ font-family:var(--font-mono); font-size:13px; line-height:1.65; color:#e9f0f8; white-space:pre; display:block; }
+  .file code .k{ color:var(--cp); } .file code .v{ color:#7fd0a3; }
+
+  .note{ border:1px solid var(--border); border-left:3px solid var(--violet); background:var(--violet-dim); border-radius:0 11px 11px 0; padding:14px 17px; margin:0 0 20px; font-size:14.5px; }
+  .note .nt{ font-family:var(--font-mono); font-size:10.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--violet); margin-bottom:6px; }
+  .note ul{ margin:6px 0 0; padding-left:18px; } .note li{ margin-bottom:5px; }
+
+  .next{ margin-top:56px; background:linear-gradient(120deg,var(--node-dim),transparent 70%); border:1px solid var(--border); border-radius:16px; padding:24px 26px; }
+  .next .k{ font-family:var(--font-mono); font-size:10.5px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--node); }
+  .next h3{ font-family:var(--font-display); font-size:23px; font-weight:600; margin:8px 0 6px; letter-spacing:-.3px; }
+  .next p{ color:var(--text-dim); margin-bottom:0; }
+
+  .divider{ height:1px; background:linear-gradient(90deg,transparent,var(--border-bright),transparent); margin:52px 0; }
+  .footer{ margin-top:40px; text-align:center; font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+  p code, li code, .goal code{ font-family:var(--font-mono); font-size:12.8px; background:var(--surface3); padding:1.5px 6px; border-radius:5px; color:var(--node); overflow-wrap:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="top-nav a">
+    <a class="home" href="index.html">← Kubernetes Hands-On</a>
+    <span class="tag">LAB 8 / 8</span>
+  </nav>
+
+  <header class="a" style="--i:1">
+    <div class="kicker">Hands-On · Production Patterns</div>
+    <h1>Git as the source of truth, <em>metrics on tap</em></h1>
+    <p class="lede">GitOps: let a Git repo define your cluster state. Observability: see what's happening with metrics, dashboards, and real-time monitoring. About 30 minutes.</p>
+  </header>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">1</div><div class="meta"><div class="k">GitOps concept</div><h2>Cluster state in Git</h2></div></div>
+    <p class="goal">Goal: understand the GitOps pattern.</p>
+
+    <p><b>GitOps:</b> Git is the single source of truth for your cluster's desired state. An operator (ArgoCD) watches the repo and syncs the cluster to match it. Everything is declarative, versioned, and auditable.</p>
+
+    <p><b>Traditional:</b> You run <code>kubectl apply</code> or <code>helm install</code> commands directly. Changes are hard to track and audit.</p>
+
+    <p><b>GitOps:</b> You push YAML to a Git repo. ArgoCD sees the change, automatically syncs the cluster. All changes are in Git history.</p>
+
+    <div class="why"><span class="wt">why</span><span><b>Git = the source of truth.</b> Every change is tracked, reversible, and auditable. The cluster always matches the repo. If someone manually changes something in the cluster, ArgoCD drifts it back to the repo state.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Concept checkpoint:</strong> you understand GitOps as a pattern (Git repo syncs to cluster automatically).</span></div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">2</div><div class="meta"><div class="k">Install ArgoCD</div><h2>The GitOps operator</h2></div></div>
+    <p class="goal">Goal: install ArgoCD to your cluster.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Create a namespace for ArgoCD:</span>
+kubectl create namespace argocd
+
+<span class="c"># Install ArgoCD using the official manifest:</span>
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+sleep 10
+
+<span class="c"># Check the deployment:</span>
+kubectl get pods -n argocd
+kubectl get svc -n argocd</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAMESPACE   NAME                                    READY
+argocd      argocd-application-controller-0         1/1     Running
+argocd      argocd-dex-server-xxx                   1/1     Running
+argocd      argocd-redis-xxx                        1/1     Running
+argocd      argocd-repo-server-xxx                  1/1     Running
+argocd      argocd-server-xxx                       1/1     Running
+
+NAME                    TYPE        CLUSTER-IP
+argocd-dex-server       ClusterIP   10.96.xxx
+argocd-metrics          ClusterIP   10.96.yyy
+argocd-redis            ClusterIP   10.96.zzz
+argocd-repo-server      ClusterIP   10.96.aaa
+argocd-server           ClusterIP   10.96.bbb</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>ArgoCD runs in its own namespace. The <b>application-controller</b> watches for ArgoCD Application CRDs and syncs them to the cluster. The <b>server</b> provides the UI/API.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> ArgoCD pods running in the argocd namespace.</span></check>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">3</div><div class="meta"><div class="k">Create a Git app</div><h2>Define desired state in YAML</h2></div></div>
+    <p class="goal">Goal: create an ArgoCD Application that syncs a sample app from Git.</p>
+
+    <p>We'll point ArgoCD to a public repo with a simple app manifest. In real work, you'd use your own repo.</p>
+
+    <div class="file"><div class="file-bar"><span class="fn">app.yaml</span><button class="copy">copy file</button></div><pre><code>apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: guestbook
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true</code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Save the app.yaml and apply it:</span>
+kubectl apply -f app.yaml
+sleep 5
+
+<span class="c"># Check the Application status:</span>
+kubectl get applications -n argocd
+kubectl describe application guestbook -n argocd</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME        SYNC STATUS   HEALTH STATUS
+guestbook   Synced        Healthy
+
+<span class="c"># In the describe output, look for:</span>
+Status:
+  Sync:
+    Status:  Synced
+  Health:
+    Status:  Healthy</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>The Application CRD tells ArgoCD: "watch this Git repo, keep my cluster in sync with the files in the <code>guestbook</code> path". <code>automated.selfHeal: true</code> means if someone manually changes a pod, ArgoCD reverts it back to Git.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> guestbook app deployed and synced by ArgoCD.</span></check>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">4</div><div class="meta"><div class="k">Observability · Metrics</div><h2>See resource usage</h2></div></div>
+    <p class="goal">Goal: enable metrics collection with metrics-server.</p>
+
+    <p>Without metrics, you can't see CPU/memory usage. <code>metrics-server</code> collects metrics from kubelets and makes them available to HPA and dashboards.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Install metrics-server:</span>
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+sleep 5
+
+<span class="c"># Check that it's running:</span>
+kubectl get deployment metrics-server -n kube-system
+sleep 10
+
+<span class="c"># Now get node metrics:</span>
+kubectl top nodes
+
+<span class="c"># Get pod metrics:</span>
+kubectl top pods --all-namespaces | head -20</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code>NAME       CPU(cores)   MEMORY(Mi)
+minikube   150m         1024Mi
+
+NAMESPACE     NAME                                CPU(cores)   MEMORY(Mi)
+argocd        argocd-application-controller-0     45m          256Mi
+argocd        argocd-server-xxx                   23m          128Mi
+kube-system   metrics-server-xxx                  18m          64Mi</code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>Metrics-server scrapes node kubelet APIs and aggregates metrics. Now <code>kubectl top</code> works. This is also how HPA decides when to scale pods.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> metrics-server installed, <code>kubectl top</code> shows CPU/memory.</span></check>
+  </section>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">5</div><div class="meta"><div class="k">Observability · Dashboard</div><h2>Real-time cluster view with k9s</h2></div></div>
+    <p class="goal">Goal: install k9s and explore the cluster live.</p>
+
+    <p><b>k9s</b> is a TUI (terminal UI) dashboard for Kubernetes. Real-time pods, resources, logs, events — all in one terminal interface.</p>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Install k9s:</span>
+brew install k9s
+
+<span class="c"># Launch k9s:</span>
+k9s</code></pre></div>
+
+    <div class="out"><div class="olbl">you should see</div><pre><code><span class="c"># Interactive TUI with:
+# - Pod list (scrollable, real-time updates)
+# - CPU/memory per pod
+# - Logs viewer (press 'l' on a pod)
+# - Resource tree (nodes, deployments, services)
+# Navigation:
+#   :pod         → pod list
+#   :node        → node list
+#   :svc         → service list
+#   :deploy      → deployment list
+#   :log         → pod logs
+#   q            → quit</span></code></pre></div>
+
+    <div class="cmd"><div class="cmd-bar"><span class="tag">terminal</span><button class="copy">copy</button></div><pre><code><span class="c"># Explore in k9s:
+# Press ':' and type 'pod' to see pods
+# Press 'l' on a pod to see logs
+# Press Ctrl+C and ':q' to quit</span></code></pre></div>
+
+    <div class="why"><span class="wt">why</span><span>k9s gives you a live, scrollable view of the cluster state. You can tail logs, inspect resources, and debug in real-time — much faster than repeated <code>kubectl get</code> commands.</span></div>
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> k9s installed and able to browse cluster live.</span></check>
+  </section>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="sec a">
+    <div class="sec-head"><div class="sec-num">6</div><div class="meta"><div class="k">Summary</div><h2>You're ready for production</h2></div></div>
+    <p class="goal">Goal: recap the big picture.</p>
+
+    <p>You've now learned all the core Kubernetes patterns:</p>
+
+    <p><b>Workloads:</b> Deployments, StatefulSets, Jobs, DaemonSets. Running apps with different guarantees.</p>
+    <p><b>Networking:</b> Services, Ingress, CoreDNS. Exposing apps and connecting them.</p>
+    <p><b>Configuration:</b> ConfigMaps, Secrets. Injecting config without rebuilding images.</p>
+    <p><b>Storage:</b> Volumes, PVCs, StorageClasses. Persistent data for stateful apps.</p>
+    <p><b>Health:</b> Liveness/readiness probes. Keeping the cluster self-healing.</p>
+    <p><b>Scaling:</b> HPA, resource requests/limits. Adapting to demand.</p>
+    <p><b>Security:</b> RBAC, ServiceAccounts, NetworkPolicy. Controlling who does what.</p>
+    <p><b>Packaging:</b> Helm charts. Deploying complex apps in one command.</p>
+    <p><b>GitOps:</b> ArgoCD. Git as the source of truth, automatic sync.</p>
+    <p><b>Observability:</b> Metrics, dashboards, logs. Seeing what's happening.</p>
+
+    <div class="note">
+      <div class="nt">Next steps in real work</div>
+      <ul>
+        <li>Master one platform: AWS EKS, GCP GKE, or Azure AKS.</li>
+        <li>Use Helm for dependency management and multi-app deploys.</li>
+        <li>Build GitOps workflows with ArgoCD (or Flux).</li>
+        <li>Add monitoring: Prometheus + Grafana for custom metrics.</li>
+        <li>Learn security: Pod Security Standards, OPA/Gatekeeper, admission controllers.</li>
+        <li>Study networking: Calico, Cilium, service mesh (Istio).</li>
+      </ul>
+    </div>
+
+    <div class="check"><span class="cbox"></span><span class="ct"><strong>Checkpoint:</strong> Eight labs done. You've felt Kubernetes' core patterns from every angle.</span></check>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ========== SUMMARY ========== -->
+  <section class="sec a" style="margin-top:0">
+    <div class="sec-head"><div class="sec-num" style="background:var(--cp)">✦</div><div class="meta"><div class="k">What you own now</div><h2>GitOps and observability</h2></div></div>
+
+    <p><strong>GitOps:</strong> Git repo is the single source of truth. ArgoCD syncs the cluster to match it. All changes tracked, auditable, reversible.</p>
+    <p><strong>Application (CRD):</strong> Tells ArgoCD which Git repo and path to sync. Includes auto-sync, self-heal, and prune policies.</p>
+    <p><strong>Drift detection:</strong> ArgoCD watches the cluster. If someone manually changes something, ArgoCD drifts it back to the Git state.</p>
+    <p><strong>Metrics:</strong> <code>metrics-server</code> collects CPU/memory from nodes. <code>kubectl top</code> shows usage.</p>
+    <p><strong>k9s:</strong> Terminal UI dashboard for live cluster browsing, logs, and real-time monitoring.</p>
+    <p><strong>Prometheus/Grafana:</strong> (Production) Collect metrics, store time-series, visualize dashboards. Beyond this course but essential for real work.</p>
+    <p><strong>Pattern:</strong> GitOps (Git sync) + metrics (visibility) + alerts (knowing when things break) = production-ready Kubernetes.</p>
+  </section>
+
+  <div class="next a">
+    <div class="k">Course complete!</div>
+    <h3>Eight labs, one course</h3>
+    <p>You've deployed, scaled, healed, networked, stored, secured, packaged, and synced. You understand Kubernetes not as a theory but as a system you can operate.</p>
+  </div>
+
+  <div class="footer">Kubernetes Hands-On · Lab 8 · GitOps and observability (Final Lab)</div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.cmd, .file');
+      var code = block ? block.querySelector('code') : null;
+      if(!code) return;
+      var text = code.innerText.replace(/\s+$/,'');
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
